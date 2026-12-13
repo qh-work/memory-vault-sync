@@ -1,0 +1,34 @@
+{
+  "scope": "single_host_synthetic",
+  "version": "1.0.0-alpha.1",
+  "runtime": "go1.27.5/linux/amd64",
+  "gomaxprocs": 4,
+  "mode": "fsynced_memory",
+  "agents": 1,
+  "workers": 1,
+  "setup_seconds": 0,
+  "run_seconds": 209.859,
+  "expected": 100000,
+  "complete": 100000,
+  "failures": {},
+  "complete_per_second": 476.51,
+  "latency": {
+    "samples": 100000,
+    "p50_ms": 1.814,
+    "p95_ms": 3.877,
+    "p99_ms": 6.377
+  },
+  "hot_query": {
+    "samples": 200,
+    "p50_ms": 0.472,
+    "p95_ms": 0.783,
+    "p99_ms": 0.961
+  },
+  "rare_query": {
+    "samples": 200,
+    "p50_ms": 0.028,
+    "p95_ms": 0.061,
+    "p99_ms": 0.158
+  },
+  "database_file_bytes": 537112576
+}

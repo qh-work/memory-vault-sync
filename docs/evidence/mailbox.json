@@ -1,0 +1,36 @@
+{
+  "fanin": {
+    "trusted_senders": 100000,
+    "active_senders": 600,
+    "empty_passes": 100,
+    "empty_fetches": 100,
+    "empty_latency": {
+      "samples": 100,
+      "p50_ms": 2.36,
+      "p95_ms": 2.891,
+      "p99_ms": 3.065
+    },
+    "nonempty_fetches": 100,
+    "confirmations": 600
+  },
+  "scope": "single_host_synthetic",
+  "version": "1.0.0-alpha.1",
+  "runtime": "go1.27.5/linux/amd64",
+  "gomaxprocs": 4,
+  "mode": "shared_mailbox_tls",
+  "agents": 100001,
+  "workers": 1,
+  "setup_seconds": 107.669,
+  "run_seconds": 2.415,
+  "expected": 600,
+  "complete": 600,
+  "failures": {},
+  "complete_per_second": 248.454,
+  "latency": {
+    "samples": 100,
+    "p50_ms": 23.483,
+    "p95_ms": 28.265,
+    "p99_ms": 35.282
+  },
+  "database_file_bytes": 104878080
+}

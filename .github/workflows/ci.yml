@@ -1,10 +1,9 @@
-name: Universal Agent Memory
+name: Memory Vault conformance
 
 on:
   pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,8 +11,10 @@ permissions:
 
 jobs:
   conformance:
+    # This check is required on main. Keep the Python client in every job.
     name: Protocol conformance (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -26,10 +27,33 @@ jobs:
             python: "3.12"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "${{ matrix.python }}"
-      - name: Compile the single-file implementation
-        run: python -m py_compile memory_vault.py
-      - name: Run synthetic protocol conformance
-        run: python -m unittest -v tests.test_memory_vault
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Check Go sources, modules and unit tests
+        run: |
+          go mod verify
+          go vet ./...
+          go test -timeout 2m ./...
+      - name: Build and exercise the native binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          ext=""
+          if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
+          go build -trimpath -buildvcs=false -o "vault$ext" ./cmd/vault
+          "./vault$ext" demo
+      - name: Test the Python client against independent processes and crash recovery
+        run: python -Werror -m unittest discover -v -s tests
+      - name: Test the Node client and verify independent signatures
+        run: node --test tests/agent.test.mjs tests/envelope.test.mjs tests/capacity.test.mjs

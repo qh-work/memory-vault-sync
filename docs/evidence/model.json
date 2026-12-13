@@ -1,0 +1,892 @@
+{
+  "bucket": 8,
+  "max_queries": 192,
+  "parallel": 3,
+  "results": [
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 20,
+      "virtual_routers": "1048576",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 21,
+        "p95": 21,
+        "max": 27
+      },
+      "rounds": {
+        "p50": 7,
+        "p95": 7,
+        "max": 9
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 20,
+      "virtual_routers": "1048576",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 1998,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 21,
+        "p95": 24,
+        "max": 36
+      },
+      "rounds": {
+        "p50": 7,
+        "p95": 8,
+        "max": 12
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 20,
+      "virtual_routers": "1048576",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1902,
+      "no_seed_response": 48,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 24,
+        "p95": 33,
+        "max": 45
+      },
+      "rounds": {
+        "p50": 8,
+        "p95": 11,
+        "max": 15
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 20,
+      "virtual_routers": "1048576",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 18,
+        "p95": 21,
+        "max": 24
+      },
+      "rounds": {
+        "p50": 6,
+        "p95": 7,
+        "max": 8
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 20,
+      "virtual_routers": "1048576",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 21,
+        "p95": 24,
+        "max": 36
+      },
+      "rounds": {
+        "p50": 7,
+        "p95": 8,
+        "max": 12
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 20,
+      "virtual_routers": "1048576",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1988,
+      "no_seed_response": 1,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 24,
+        "p95": 33,
+        "max": 45
+      },
+      "rounds": {
+        "p50": 8,
+        "p95": 11,
+        "max": 15
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 30,
+      "virtual_routers": "1073741824",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 27,
+        "p95": 30,
+        "max": 30
+      },
+      "rounds": {
+        "p50": 9,
+        "p95": 10,
+        "max": 10
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 30,
+      "virtual_routers": "1073741824",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 1998,
+      "no_seed_response": 1,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 27,
+        "p95": 30,
+        "max": 39
+      },
+      "rounds": {
+        "p50": 9,
+        "p95": 10,
+        "max": 13
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 30,
+      "virtual_routers": "1073741824",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1885,
+      "no_seed_response": 58,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 33,
+        "p95": 42,
+        "max": 54
+      },
+      "rounds": {
+        "p50": 11,
+        "p95": 14,
+        "max": 18
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 30,
+      "virtual_routers": "1073741824",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 24,
+        "p95": 27,
+        "max": 30
+      },
+      "rounds": {
+        "p50": 8,
+        "p95": 9,
+        "max": 10
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 30,
+      "virtual_routers": "1073741824",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 27,
+        "p95": 30,
+        "max": 42
+      },
+      "rounds": {
+        "p50": 9,
+        "p95": 10,
+        "max": 14
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 30,
+      "virtual_routers": "1073741824",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1994,
+      "no_seed_response": 1,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 33,
+        "p95": 42,
+        "max": 51
+      },
+      "rounds": {
+        "p50": 11,
+        "p95": 14,
+        "max": 17
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 40,
+      "virtual_routers": "1099511627776",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 30,
+        "p95": 36,
+        "max": 39
+      },
+      "rounds": {
+        "p50": 10,
+        "p95": 12,
+        "max": 13
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 40,
+      "virtual_routers": "1099511627776",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 1998,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 33,
+        "p95": 39,
+        "max": 45
+      },
+      "rounds": {
+        "p50": 11,
+        "p95": 13,
+        "max": 15
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 40,
+      "virtual_routers": "1099511627776",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1890,
+      "no_seed_response": 57,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 39,
+        "p95": 48,
+        "max": 63
+      },
+      "rounds": {
+        "p50": 13,
+        "p95": 16,
+        "max": 21
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 40,
+      "virtual_routers": "1099511627776",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 30,
+        "p95": 33,
+        "max": 39
+      },
+      "rounds": {
+        "p50": 10,
+        "p95": 11,
+        "max": 13
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 40,
+      "virtual_routers": "1099511627776",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 33,
+        "p95": 39,
+        "max": 45
+      },
+      "rounds": {
+        "p50": 11,
+        "p95": 13,
+        "max": 15
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 40,
+      "virtual_routers": "1099511627776",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1993,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 39,
+        "p95": 51,
+        "max": 63
+      },
+      "rounds": {
+        "p50": 13,
+        "p95": 17,
+        "max": 21
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 44,
+      "virtual_routers": "17592186044416",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 33,
+        "p95": 39,
+        "max": 42
+      },
+      "rounds": {
+        "p50": 11,
+        "p95": 13,
+        "max": 14
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 44,
+      "virtual_routers": "17592186044416",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 1994,
+      "no_seed_response": 2,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 36,
+        "p95": 39,
+        "max": 48
+      },
+      "rounds": {
+        "p50": 12,
+        "p95": 13,
+        "max": 16
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 44,
+      "virtual_routers": "17592186044416",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1894,
+      "no_seed_response": 54,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 42,
+        "p95": 51,
+        "max": 60
+      },
+      "rounds": {
+        "p50": 14,
+        "p95": 17,
+        "max": 20
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 44,
+      "virtual_routers": "17592186044416",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 33,
+        "p95": 36,
+        "max": 42
+      },
+      "rounds": {
+        "p50": 11,
+        "p95": 12,
+        "max": 14
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 44,
+      "virtual_routers": "17592186044416",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 36,
+        "p95": 39,
+        "max": 45
+      },
+      "rounds": {
+        "p50": 12,
+        "p95": 13,
+        "max": 15
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 44,
+      "virtual_routers": "17592186044416",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1994,
+      "no_seed_response": 2,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 42,
+        "p95": 51,
+        "max": 63
+      },
+      "rounds": {
+        "p50": 14,
+        "p95": 17,
+        "max": 21
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 48,
+      "virtual_routers": "281474976710656",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 36,
+        "p95": 39,
+        "max": 45
+      },
+      "rounds": {
+        "p50": 12,
+        "p95": 13,
+        "max": 15
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 48,
+      "virtual_routers": "281474976710656",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 1995,
+      "no_seed_response": 4,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 39,
+        "p95": 42,
+        "max": 51
+      },
+      "rounds": {
+        "p50": 13,
+        "p95": 14,
+        "max": 17
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 48,
+      "virtual_routers": "281474976710656",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1909,
+      "no_seed_response": 52,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 45,
+        "p95": 54,
+        "max": 69
+      },
+      "rounds": {
+        "p50": 15,
+        "p95": 18,
+        "max": 23
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 48,
+      "virtual_routers": "281474976710656",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 36,
+        "p95": 39,
+        "max": 42
+      },
+      "rounds": {
+        "p50": 12,
+        "p95": 13,
+        "max": 14
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 48,
+      "virtual_routers": "281474976710656",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 36,
+        "p95": 42,
+        "max": 51
+      },
+      "rounds": {
+        "p50": 12,
+        "p95": 14,
+        "max": 17
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 48,
+      "virtual_routers": "281474976710656",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1993,
+      "no_seed_response": 1,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 45,
+        "p95": 54,
+        "max": 72
+      },
+      "rounds": {
+        "p50": 15,
+        "p95": 18,
+        "max": 24
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 52,
+      "virtual_routers": "4503599627370496",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 39,
+        "p95": 42,
+        "max": 48
+      },
+      "rounds": {
+        "p50": 13,
+        "p95": 14,
+        "max": 16
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 52,
+      "virtual_routers": "4503599627370496",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 1995,
+      "no_seed_response": 2,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 39,
+        "p95": 45,
+        "max": 51
+      },
+      "rounds": {
+        "p50": 13,
+        "p95": 15,
+        "max": 17
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 52,
+      "virtual_routers": "4503599627370496",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1887,
+      "no_seed_response": 56,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 48,
+        "p95": 60,
+        "max": 72
+      },
+      "rounds": {
+        "p50": 16,
+        "p95": 20,
+        "max": 24
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 52,
+      "virtual_routers": "4503599627370496",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 39,
+        "p95": 42,
+        "max": 48
+      },
+      "rounds": {
+        "p50": 13,
+        "p95": 14,
+        "max": 16
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 52,
+      "virtual_routers": "4503599627370496",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 39,
+        "p95": 45,
+        "max": 51
+      },
+      "rounds": {
+        "p50": 13,
+        "p95": 15,
+        "max": 17
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 52,
+      "virtual_routers": "4503599627370496",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1993,
+      "no_seed_response": 1,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 48,
+        "p95": 57,
+        "max": 72
+      },
+      "rounds": {
+        "p50": 16,
+        "p95": 19,
+        "max": 24
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 56,
+      "virtual_routers": "72057594037927936",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 42,
+        "p95": 45,
+        "max": 48
+      },
+      "rounds": {
+        "p50": 14,
+        "p95": 15,
+        "max": 16
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 56,
+      "virtual_routers": "72057594037927936",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 1997,
+      "no_seed_response": 3,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 42,
+        "p95": 48,
+        "max": 57
+      },
+      "rounds": {
+        "p50": 14,
+        "p95": 16,
+        "max": 19
+      }
+    },
+    {
+      "bootstrap_per_side": 3,
+      "replicas": 3,
+      "prefix_bits": 56,
+      "virtual_routers": "72057594037927936",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1895,
+      "no_seed_response": 56,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 51,
+        "p95": 63,
+        "max": 81
+      },
+      "rounds": {
+        "p50": 17,
+        "p95": 21,
+        "max": 27
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 56,
+      "virtual_routers": "72057594037927936",
+      "offline_percent": 0,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 39,
+        "p95": 45,
+        "max": 48
+      },
+      "rounds": {
+        "p50": 13,
+        "p95": 15,
+        "max": 16
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 56,
+      "virtual_routers": "72057594037927936",
+      "offline_percent": 10,
+      "trials": 2000,
+      "resolved": 2000,
+      "no_seed_response": 0,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 42,
+        "p95": 48,
+        "max": 57
+      },
+      "rounds": {
+        "p50": 14,
+        "p95": 16,
+        "max": 19
+      }
+    },
+    {
+      "bootstrap_per_side": 6,
+      "replicas": 5,
+      "prefix_bits": 56,
+      "virtual_routers": "72057594037927936",
+      "offline_percent": 30,
+      "trials": 2000,
+      "resolved": 1991,
+      "no_seed_response": 4,
+      "budget_exhaustions": 0,
+      "queries": {
+        "p50": 51,
+        "p95": 60,
+        "max": 75
+      },
+      "rounds": {
+        "p50": 17,
+        "p95": 20,
+        "max": 25
+      }
+    }
+  ],
+  "scope": "logical_uniform_prefix_model_only",
+  "seed": 4815,
+  "shortlist": 32
+}

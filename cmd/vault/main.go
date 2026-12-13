@@ -1,0 +1,365 @@
+// Command vault runs one local-first memory and mail endpoint.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/netip"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/qh-work/memory-vault-sync/internal/api"
+	"github.com/qh-work/memory-vault-sync/internal/link"
+	p "github.com/qh-work/memory-vault-sync/internal/protocol"
+	s "github.com/qh-work/memory-vault-sync/internal/store"
+	v "github.com/qh-work/memory-vault-sync/internal/vault"
+)
+
+const help = `Memory Vault — encrypted peer memory and agent mail
+
+vault demo                         Run a disposable loopback exchange
+vault version                      Print the release version
+vault init    --profile NAME
+vault agent   --profile NAME [--allow recall,remember,receive,send] [--to NAME=ID]
+vault mcp     --profile NAME [same access options as agent]
+vault init    --state DIR --key-file FILE
+vault run     --state DIR --key-file FILE [--admin] [--send] [network options]
+vault serve   --state DIR --key-file FILE --listen IP:PORT [network options]
+vault backup  --state DIR --key-file FILE --out NEW_FILE
+vault restore --state NEW_DIR --key-file FILE --from BACKUP
+
+Use --profile NAME or separate --state DIR --key-file FILE paths.
+Agent and MCP provide only recall unless the host explicitly adds tools.
+Agent reads short JSON lines such as {"recall":"topic"}. MCP uses JSON-RPC.
+Run has a larger host API. Only run --admin can grant trust or approve records.
+Network use is opt-in. Compact agents cannot start sync or change their tools.
+
+Network options
+  --network                  Enable outbound connections on explicit sync
+  --listen IP:PORT           Also accept peer calls. Port 0 picks a free port
+  --scope loopback|lan|internet   Choose one address scope (default loopback)
+  --advertise IP:PORT        Override the signed contact endpoint
+  --directory N              Serve up to N voluntarily published contact cards
+  --router                   Explicitly offer public routing via --directory
+  --sync-every DURATION      Opt into repeated sync (minimum 5s)
+  --route-every DURATION     Refresh volunteer neighbours and join (1m to 1d)
+  --announce-every DURATION  Publish this public card periodically (5m to 14d)
+`
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprint(os.Stderr, help)
+		os.Exit(2)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Stdin, os.Stdout); err != nil && !errors.Is(err, context.Canceled) {
+		code := p.Code(err)
+		switch {
+		case errors.Is(err, os.ErrExist):
+			code = "already_exists"
+		case errors.Is(err, os.ErrNotExist):
+			code = "file_missing"
+		case errors.Is(err, os.ErrPermission):
+			code = "permission_denied"
+		}
+		fmt.Fprintln(os.Stderr, "vault:", code)
+		os.Exit(1)
+	}
+}
+
+func output(w io.Writer, value any) error {
+	raw, err := p.Encode(value)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(append(raw, '\n'))
+	return err
+}
+
+type settings struct {
+	access                                    *api.Access
+	state, key, out, scope, listen, advertise string
+	online, admin, send, router               bool
+	interval, routeEvery, announceEvery       time.Duration
+	directory                                 int64
+}
+
+func parse(command string, args []string) (settings, error) {
+	var c settings
+	var profile, allow string
+	var recipients []string
+	fs := flag.NewFlagSet("vault", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.StringVar(&profile, "profile", "", "")
+	fs.StringVar(&c.state, "state", "", "")
+	fs.StringVar(&c.key, "key-file", "", "")
+	switch command {
+	case "init":
+	case "restore":
+		fs.StringVar(&c.out, "from", "", "")
+	case "backup":
+		fs.StringVar(&c.out, "out", "", "")
+	case "serve", "run", "mcp", "agent":
+		fs.BoolVar(&c.online, "network", false, "")
+		fs.StringVar(&c.listen, "listen", "", "")
+		fs.StringVar(&c.advertise, "advertise", "", "")
+		fs.StringVar(&c.scope, "scope", string(link.Loopback), "")
+		fs.BoolVar(&c.router, "router", false, "")
+		fs.Int64Var(&c.directory, "directory", 0, "")
+		fs.DurationVar(&c.interval, "sync-every", 0, "")
+		fs.DurationVar(&c.routeEvery, "route-every", 0, "")
+		fs.DurationVar(&c.announceEvery, "announce-every", 0, "")
+		if command == "run" {
+			fs.BoolVar(&c.admin, "admin", false, "")
+		}
+		if command == "run" {
+			fs.BoolVar(&c.send, "send", false, "")
+		}
+		if command == "agent" || command == "mcp" {
+			fs.StringVar(&allow, "allow", "recall", "")
+			fs.Func("to", "", func(arg string) error { recipients = append(recipients, arg); return nil })
+		}
+	default:
+		return c, p.ErrInvalid
+	}
+	if fs.Parse(args) != nil || fs.NArg() != 0 {
+		return c, p.ErrInvalid
+	}
+	if command == "agent" || command == "mcp" {
+		var err error
+		c.access, err = api.NewAccess(allow, recipients)
+		if err != nil {
+			return c, err
+		}
+	}
+	if profile != "" {
+		if c.state != "" || c.key != "" || !regexp.MustCompile("^[a-z][a-z0-9_-]{0,31}$").MatchString(profile) {
+			return c, p.ErrInvalid
+		}
+		home, err := os.UserHomeDir()
+		if err != nil || !filepath.IsAbs(home) {
+			return c, p.ErrInvalid
+		}
+		c.state = filepath.Join(home, ".memory-vault", "data", "v-"+profile)
+		c.key = filepath.Join(home, ".memory-vault", "keys", "v-"+profile+".key")
+	}
+	if c.key == "" || c.state == "" ||
+		command == "serve" && c.listen == "" || (command == "backup" || command == "restore") && c.out == "" ||
+		c.router && c.directory == 0 || c.directory != 0 && c.listen == "" || c.directory < 0 || c.directory > 1000000 {
+		return c, p.ErrInvalid
+	}
+	c.online = c.online || c.listen != ""
+	if c.interval != 0 && (!c.online || c.interval < 5*time.Second) ||
+		c.routeEvery != 0 && (!c.router || c.routeEvery < time.Minute || c.routeEvery > 24*time.Hour) ||
+		c.announceEvery != 0 && (!c.online || c.announceEvery < 5*time.Minute || c.announceEvery > 14*24*time.Hour) {
+		return c, p.ErrInvalid
+	}
+	scope := link.Scope(c.scope)
+	if c.scope != "" && scope != link.Loopback && scope != link.LAN && scope != link.Internet {
+		return c, p.ErrInvalid
+	}
+	if c.advertise != "" && (!p.ValidEndpoint(c.advertise) || !scope.Allows(netip.MustParseAddrPort(c.advertise).Addr())) {
+		return c, p.ErrInvalid
+	}
+	if c.listen != "" {
+		bound, err := netip.ParseAddrPort(c.listen)
+		if err != nil || scope == link.Loopback && !scope.Allows(bound.Addr()) || c.advertise == "" && !scope.Allows(bound.Addr()) {
+			return c, p.ErrInvalid
+		}
+	}
+	state, err := filepath.Abs(c.state)
+	if err != nil {
+		return c, p.ErrInvalid
+	}
+	key, err := filepath.Abs(c.key)
+	if err != nil {
+		return c, p.ErrInvalid
+	}
+	rel, err := filepath.Rel(state, key)
+	if err == nil && (rel == "." || filepath.IsLocal(rel)) {
+		return c, p.ErrInvalid
+	}
+	return c, nil
+}
+
+func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	switch args[0] {
+	case "help", "--help", "-h":
+		_, err := fmt.Fprint(out, help)
+		return err
+	case "version", "--version":
+		_, err := fmt.Fprintln(out, p.Version)
+		return err
+	case "demo":
+		return demo(ctx, out)
+	}
+	command := args[0]
+	c, err := parse(command, args[1:])
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(c.state, "vault.db")
+	if command == "init" {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			return os.ErrExist
+		}
+		if err := s.GenerateKey(c.key); err != nil {
+			return err
+		}
+	}
+	key, err := s.Key(c.key)
+	if err != nil {
+		return err
+	}
+	if command == "restore" {
+		defer clear(key)
+		id, err := s.Restore(path, c.out, key)
+		if err != nil {
+			return err
+		}
+		return output(out, map[string]string{"id": id, "version": p.Version})
+	}
+	db, err := s.Open(path, key, command == "init")
+	clear(key)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if command == "init" {
+		return output(out, map[string]string{"id": db.Identity().ID, "version": p.Version})
+	}
+	if command == "backup" {
+		if err := db.Backup(c.out); err != nil {
+			return err
+		}
+		return output(out, map[string]bool{"encrypted": true})
+	}
+	return serve(ctx, db, c, command, in, out)
+}
+
+func serve(parent context.Context, db *s.DB, c settings, mode string, in io.Reader, out io.Writer) error {
+	ctx, cancel := context.WithCancel(parent)
+	var wg sync.WaitGroup
+	defer func() { cancel(); wg.Wait() }()
+	options := v.Options{DirectoryLimit: c.directory, OpenRouting: c.router}
+	var network *link.Transport
+	var err error
+	if c.online {
+		network, err = link.New(db.Identity(), link.Scope(c.scope))
+		if err != nil {
+			return err
+		}
+		options.Transport = network
+	}
+	vault, err := v.New(db, options)
+	if err != nil {
+		return err
+	}
+	local := api.Server{Vault: vault, Access: c.access, Admin: c.admin, Send: c.send, Online: c.online}
+	addr := c.advertise
+	networkErr := make(chan error, 1)
+	if c.listen != "" {
+		listener, err := net.Listen("tcp", c.listen)
+		if err != nil {
+			return err
+		}
+		defer listener.Close()
+		if addr == "" {
+			addr = listener.Addr().String()
+		}
+		wg.Go(func() { networkErr <- network.Serve(ctx, listener, vault.Handle) })
+	}
+	if addr != "" {
+		a, err := netip.ParseAddrPort(addr)
+		if err != nil || !p.ValidEndpoint(addr) || !link.Scope(c.scope).Allows(a.Addr()) {
+			return p.ErrInvalid
+		}
+		local.Endpoints = []string{addr}
+	}
+	if c.router {
+		if _, err := vault.Card(local.Endpoints); err != nil {
+			return err
+		}
+	}
+	// These independent timers are local operator choices. No request over
+	// the peer protocol or MCP can start, enable or change them.
+	every := func(name string, interval time.Duration, task func() error) {
+		if interval == 0 {
+			return
+		}
+		wg.Go(func() {
+			tick := time.NewTicker(interval)
+			defer tick.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick.C:
+					if err := task(); err != nil && ctx.Err() == nil && !errors.Is(err, p.ErrBusy) {
+						fmt.Fprintln(os.Stderr, name, p.Code(err))
+					}
+				}
+			}
+		})
+	}
+	if c.listen != "" && (c.interval == 0 || c.interval > time.Minute) {
+		every("expiry", time.Minute, func() error { _, err := vault.Sweep(256); return err })
+	}
+	every("sync", c.interval, func() error { _, err := vault.Tick(ctx, 16); return err })
+	every("routes", c.routeEvery, func() error {
+		if _, err := vault.Card(local.Endpoints); err != nil {
+			return err
+		}
+		if _, err := vault.Refresh(ctx); err != nil {
+			return err
+		}
+		_, err := vault.Join(ctx)
+		return err
+	})
+	every("announce", c.announceEvery, func() error {
+		if _, err := vault.Card(local.Endpoints); err != nil {
+			return err
+		}
+		report, err := vault.Announce(ctx, 5, 3)
+		if err == nil && report.Published < 5 {
+			return p.ErrCapacity
+		}
+		return err
+	})
+	if mode == "serve" {
+		card, err := vault.Card(local.Endpoints)
+		if err != nil {
+			return err
+		}
+		if err := output(out, card); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case err := <-networkErr:
+			return err
+		}
+	}
+	// Closing stdin ends a long-lived stdio host. Never print a greeting on MCP.
+	stdio := make(chan error, 1)
+	go func() { stdio <- local.Serve(ctx, in, out, mode == "mcp") }()
+	select {
+	case <-ctx.Done():
+		return nil
+	case err := <-networkErr:
+		return err
+	case err := <-stdio:
+		return err
+	}
+}

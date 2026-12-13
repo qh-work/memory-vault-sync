@@ -1,0 +1,238 @@
+package vault
+
+import (
+	"slices"
+
+	p "github.com/qh-work/memory-vault-sync/internal/protocol"
+	s "github.com/qh-work/memory-vault-sync/internal/store"
+)
+
+type Delivery struct {
+	Seq     uint64 `json:"seq"`
+	ID      string `json:"id"`
+	From    string `json:"from"`
+	Created int64  `json:"created"`
+	p.Content
+}
+type savedMessage struct {
+	Receipt p.Receipt
+	Seq     uint64
+	Expires int64
+	Epoch   uint64
+	Bytes   int64
+}
+
+// Save the inbox row and exact signed receipt together. No success is observable
+// by the network before bbolt confirms the commit. Chat never enters recall.
+func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
+	now := v.now().Unix()
+	check := func(tx *s.Tx) (contact, error) {
+		c, err := active(tx, packet.From, now)
+		if err != nil {
+			return contact{}, err
+		}
+		if !c.Allow.Receive {
+			return contact{}, p.ErrAuth
+		}
+		if relay != "" {
+			via, err := active(tx, relay, now)
+			if err != nil {
+				return contact{}, err
+			}
+			if !via.Allow.Relay || !slices.Contains(c.Via, relay) {
+				return contact{}, p.ErrAuth
+			}
+		}
+		return c, nil
+	}
+	if err := v.db.View(func(tx *s.Tx) error { _, err := check(tx); return err }); err != nil {
+		return p.Receipt{}, false, err
+	}
+	c, err := v.self.Open(packet, now)
+	if err != nil {
+		return p.Receipt{}, false, err
+	}
+	id := packet.ID()
+	var receipt p.Receipt
+	var fresh bool
+	err = v.db.Update(func(tx *s.Tx) error {
+		now = v.now().Unix()
+		if err := clockOK(tx, now); err != nil {
+			return err
+		}
+		peer, err := check(tx)
+		if err != nil {
+			return err
+		}
+		if packet.Expires <= now {
+			return p.ErrExpired
+		}
+		key := tx.Blind("seen", id)
+		old, ok, err := s.Get[savedMessage](tx, "seen", key)
+		if err != nil {
+			return err
+		}
+		if ok {
+			receipt = old.Receipt
+			return receipt.Verify(id, packet.Header, now)
+		}
+		charge := int64(len(packet.Cipher))
+		if err := tx.Adjust("seen", 1, 65536); err != nil {
+			return err
+		}
+		if err := tx.Adjust("seen"+contactKey(tx, packet.From), 1, 4096); err != nil {
+			return err
+		}
+		if err := tx.Adjust("inbox", 1, 16384); err != nil {
+			return err
+		}
+		if err := tx.Adjust("inboxBytes", charge, 256<<20); err != nil {
+			return err
+		}
+		if err := tx.Adjust("inboxBytes"+contactKey(tx, packet.From), charge, 32<<20); err != nil {
+			return err
+		}
+		seq, err := tx.Next("inbox")
+		if err != nil {
+			return err
+		}
+		receipt, err = v.self.Receipt(packet, now)
+		if err != nil {
+			return err
+		}
+		message := Delivery{seq, id, packet.From, packet.Created, c}
+		if err := s.Put(tx, "inbox", s.Number(seq), message); err != nil {
+			return err
+		}
+		if err := s.Put(tx, "seen", key, savedMessage{receipt, seq, packet.Expires, peer.Epoch, charge}); err != nil {
+			return err
+		}
+		fresh = true
+		return schedule(tx, expiry{"seen", id, packet.Expires})
+	})
+	if err != nil {
+		return p.Receipt{}, false, err
+	}
+	return receipt, fresh, nil
+}
+
+func (v *Vault) Receive(after uint64, limit int) ([]Delivery, error) {
+	if after > p.MaxRevision || limit < 1 || limit > p.MaxPage {
+		return nil, p.ErrInvalid
+	}
+	var out []Delivery
+	err := v.db.View(func(tx *s.Tx) error {
+		for _, k := range tx.Keys("inbox", "", s.Number(after), limit) {
+			d, err := s.MustGet[Delivery](tx, "inbox", k)
+			if err != nil {
+				return err
+			}
+			out = append(out, d)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// Accept is a separate local decision. Only the exact selected IDs with the
+// original sender's signature may enter long-term memory.
+func (v *Vault) Accept(id string, ids []string) error {
+	if !p.ValidID(id) || len(ids) < 1 || len(ids) > p.MaxAttachments {
+		return p.ErrInvalid
+	}
+	return v.db.Update(func(tx *s.Tx) error {
+		m, err := s.MustGet[savedMessage](tx, "seen", tx.Blind("seen", id))
+		if err != nil {
+			return err
+		}
+		d, err := s.MustGet[Delivery](tx, "inbox", s.Number(m.Seq))
+		if err != nil {
+			return err
+		}
+		peer, err := active(tx, d.From, v.now().Unix())
+		if err != nil {
+			return err
+		}
+		if !peer.Allow.Import || peer.Epoch != m.Epoch {
+			return p.ErrAuth
+		}
+		for n, want := range ids {
+			if slices.Contains(ids[:n], want) {
+				return p.ErrConflict
+			}
+			i := slices.IndexFunc(d.Records, func(r p.Record) bool { return r.ID == want })
+			if i < 0 {
+				return p.ErrMissing
+			}
+			r := d.Records[i]
+			if err := r.Verify(d.From, v.now().Unix()); err != nil {
+				return err
+			}
+			if err := admit(tx, r, Links{}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (v *Vault) Consume(id string) error {
+	if !p.ValidID(id) {
+		return p.ErrInvalid
+	}
+	return v.db.Update(func(tx *s.Tx) error {
+		key := tx.Blind("seen", id)
+		m, err := s.MustGet[savedMessage](tx, "seen", key)
+		if err != nil {
+			return err
+		}
+		if m.Seq == 0 {
+			return nil
+		}
+		if err := tx.Delete("inbox", s.Number(m.Seq)); err != nil {
+			return err
+		}
+		if err := tx.Adjust("inbox", -1, 0); err != nil {
+			return err
+		}
+		if err := tx.Adjust("inboxBytes", -m.Bytes, 0); err != nil {
+			return err
+		}
+		if err := tx.Adjust("inboxBytes"+contactKey(tx, m.Receipt.From), -m.Bytes, 0); err != nil {
+			return err
+		}
+		m.Seq = 0
+		// Only remove the replay marker once the expiry sweep has fenced off
+		// the corresponding timestamps, including after wall-clock rollback.
+		if m.Expires == 0 {
+			return dropSeen(tx, key, m)
+		}
+		return s.Put(tx, "seen", key, m)
+	})
+}
+func dropSeen(tx *s.Tx, key string, m savedMessage) error {
+	if err := tx.Adjust("seen", -1, 0); err != nil {
+		return err
+	}
+	if err := tx.Adjust("seen"+contactKey(tx, m.Receipt.From), -1, 0); err != nil {
+		return err
+	}
+	return tx.Delete("seen", key)
+}
+
+func expireSeen(tx *s.Tx, e expiry) error {
+	key := tx.Blind("seen", e.ID)
+	m, err := s.MustGet[savedMessage](tx, "seen", key)
+	if err != nil {
+		return err
+	}
+	if m.Expires != e.At {
+		return p.ErrCorrupt
+	}
+	if m.Seq == 0 {
+		return dropSeen(tx, key, m)
+	}
+	// Delivery expiry limits network acceptance. Unread inbox history remains.
+	m.Expires = 0
+	return s.Put(tx, "seen", key, m)
+}

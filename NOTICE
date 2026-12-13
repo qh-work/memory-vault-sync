@@ -1,22 +1,15 @@
-Universal Agent Memory
+Memory Vault
 Copyright 2026 qh-work
 
 Licensed under the Apache License, Version 2.0.
 
-The protocol and single-file reference implementation are independent of any
-AI vendor, model, agent runtime, plugin system, task manager, or Git service.
+The reference implementation is independent of AI vendors, model runtimes,
+task managers and Git hosting providers. The distribution includes Go, bbolt,
+golang.org/x/crypto, golang.org/x/sys and golang.org/x/text. See
+THIRD_PARTY_LICENSES.txt for their notices.
 
-Third-party Unicode data
-------------------------
-The Unicode 14.0.0 case-fold mappings and unassigned code-point ranges in
-clients/typescript/network/records.ts derive from the Unicode Character
-Database via CPython 3.11.4. Source data copyright 2021 Unicode, Inc.
-The generated tables match these official sources:
-https://www.unicode.org/Public/14.0.0/ucd/CaseFolding.txt
-https://www.unicode.org/Public/14.0.0/ucd/UnicodeData.txt
-
-The following notice covers that Unicode data; the project's own code remains
-under Apache-2.0. Source: https://www.unicode.org/license.txt
+Unicode data in these dependencies is subject to the following notice.
+Source: https://www.unicode.org/license.txt
 
 UNICODE LICENSE V3
 
