@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Release, commit and supported profile
-      placeholder: v0.24.1 / exact commit / profile names
+      placeholder: v1.0.0-alpha.1 / exact commit / profile names
     validations:
       required: true
   - type: dropdown
@@ -40,7 +40,7 @@ body:
     id: reproduction
     attributes:
       label: Reproducible example and result
-      description: Include public source/fixture links, host/runtime versions and expected versus observed behavior; omit private data.
+      description: Include public source/fixture links, host/runtime versions and expected versus observed behavior. Omit private data.
     validations:
       required: true
   - type: textarea

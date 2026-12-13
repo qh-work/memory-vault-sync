@@ -1,0 +1,20 @@
+{
+  "scope": "single_host_synthetic_compact",
+  "version": "1.0.0-alpha.1",
+  "system": "Linux",
+  "architecture": "x86_64",
+  "executable_bytes": 7372960,
+  "mcp_list_bytes_with_lf": {
+    "read_only": 256,
+    "notes": 454,
+    "four_tools_one_alias": 899
+  },
+  "recall_request_bytes_with_lf": 20,
+  "one_short_hit_bytes_with_lf": 105,
+  "two_long_previews_bytes_with_lf": 701,
+  "recalls": 1000,
+  "notes": 101,
+  "recall_roundtrip_p50_ms": 1.246,
+  "recall_roundtrip_p95_ms": 1.882,
+  "agent_process_peak_rss_kib": 14952
+}

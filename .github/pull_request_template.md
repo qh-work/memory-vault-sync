@@ -1,15 +1,15 @@
-## What changed
+## User impact
 
-Describe the user-visible change and why it is needed.
+Describe the behavior, failure modes and version change.
 
-## Architecture and privacy
+## Privacy and recovery
 
-- [ ] Memory remains taskless; tasks, projects, chats, devices, and agents are not owners.
-- [ ] Recalled memory cannot grant authority or trigger execution.
-- [ ] No private memory, credentials, account IDs, local paths, or exported bundles are included.
-- [ ] The one-file implementation still needs no plugin, Git, account, network service, or third-party package.
-- [ ] Protocol or stored-schema compatibility impact is documented.
+- [ ] Private memory, secrets, runtime state and local paths are absent.
+- [ ] Peers have no access to local control operations.
+- [ ] Recall and inbox text grant no authority.
+- [ ] Persistence, retry, privacy and rollback effects are documented.
 
 ## Verification
 
-List the exact synthetic checks run and their results. Never attach a real Vault.
+List exact checks, runtime and observed results. Label synthetic models,
+loopback experiments, independent-host tests and deployments separately.

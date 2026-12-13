@@ -20,9 +20,24 @@ cookies*.json
 *.sqlite3-shm
 *.sqlite3-wal
 *.ndjson
-# Only these hand-authored synthetic protocol examples belong in public source.
-!examples/protocol/*.ndjson
 
 # Generated release packages are not source files or private Vault locations.
 dist/
 build/
+
+# Private state, credentials and generated deliverables
+*.db
+*.bolt
+*.snapshot
+*.sock
+*.vault
+**/vault-keys/
+**/vault-data/
+/vault
+/vault.exe
+*.test
+*.prof
+coverage.out
+/measure
+/measure.exe
+/.memory-vault/

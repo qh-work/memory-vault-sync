@@ -1,195 +1,60 @@
-name: Open network evidence
+name: Peer network evidence
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      - '.github/workflows/open-network.yml'
-      - 'memory_vault*.py'
-      - 'clients/typescript/**'
-      - 'requirements-network-lock.txt'
-      - 'requirements-network-server-lock.txt'
-      - 'scripts/run_open_network_ci.py'
-      - 'scripts/continuation_trial.py'
-      - 'tests/test_continuation_trial.py'
-      - 'tests/test_open*.py'
-      - 'examples/protocol/open-repair-wire-v1.json'
-      - 'tests/open_routing_acceptance.py'
-      - 'tests/test_network_typescript_agent_network.py'
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/open-network.yml'
-      - 'memory_vault*.py'
-      - 'clients/typescript/**'
-      - 'requirements-network-lock.txt'
-      - 'requirements-network-server-lock.txt'
-      - 'scripts/run_open_network_ci.py'
-      - 'scripts/continuation_trial.py'
-      - 'tests/test_continuation_trial.py'
-      - 'tests/test_open*.py'
-      - 'examples/protocol/open-repair-wire-v1.json'
-      - 'tests/open_routing_acceptance.py'
-      - 'tests/test_network_typescript_agent_network.py'
   workflow_dispatch:
-    inputs:
-      run_scale:
-        description: 'Run all three synthetic 100-node seeds (not AI or internet acceptance)'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
-env:
-  PYTHONUNBUFFERED: '1'
-  PYTHONHASHSEED: '0'
-  PIP_DISABLE_PIP_VERSION_CHECK: '1'
-  PIP_NO_CACHE_DIR: '1'
-
 jobs:
-  light:
-    name: Open protocol and real local HTTP regression (${{ matrix.partition }})
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        partition: [0, 1, 2, 3]
-    concurrency:
-      group: open-network-light-${{ github.event.pull_request.number || github.ref }}-${{ matrix.partition }}
-      cancel-in-progress: false
+  race:
+    name: Race detection and bounded wire fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Record exact source and incomplete status before setup
-        run: python3 scripts/run_open_network_ci.py --mode light --phase initialize --partition-count 4 --partition-index ${{ matrix.partition }} --report-directory reports/open-light
-      - name: Preserve initial evidence if setup or runner later fails
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          name: open-light-initial-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.partition }}
-          path: |
-            reports/open-light/settings.json
-            reports/open-light/status.json
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
-        with:
-          node-version: '22.19.0'
-          package-manager-cache: false
-      - name: Install locked dependencies; no lifecycle scripts or retained cache
+          go-version: "1.27.5"
+          cache: false
+      - name: Check formatting, dependency declarations, race safety and framing
         run: |
-          python -m pip install --require-hashes --only-binary=:all: -r requirements-network-server-lock.txt
-          npm ci --prefix clients/typescript/network --ignore-scripts --no-audit --no-fund --cache "${RUNNER_TEMP}/open-npm-cache"
-      - name: Run open tests including mixed native HTTP, persistent state and private Agent regressions
-        run: python scripts/run_open_network_ci.py --mode light --phase run --partition-count 4 --partition-index ${{ matrix.partition }} --report-directory reports/open-light
-      - name: Refuse empty, skipped or interrupted evidence
-        if: always()
-        run: python3 scripts/run_open_network_ci.py --mode light --phase finalize --partition-count 4 --partition-index ${{ matrix.partition }} --report-directory reports/open-light
-      - name: Preserve only bounded public reports (never fixtures, keys or databases)
-        if: always()
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        with:
-          name: open-light-final-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.partition }}
-          path: |
-            reports/open-light/settings.json
-            reports/open-light/status.json
-            reports/open-light/progress.jsonl
-            reports/open-light/errors.jsonl
-            reports/open-light/results.json
-          if-no-files-found: error
-          retention-days: 1
-
-  repair-python310:
-    name: Receipt and mailbox recovery on supported Python 3.10 (${{ matrix.suite }})
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled'
-    runs-on: ubuntu-24.04
-    # Real Agent replica/receipt round trips now exceed ten minutes together.
-    # Keep both suites bounded while allowing the full result to be reported.
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [agents, ordinary-receipts, proof-and-state]
+          set -euo pipefail
+          test -z "$(gofmt -l cmd internal)"
+          go mod tidy -diff
+          go test -race -timeout 3m ./...
+          go test -fuzz=FuzzWire -fuzztime=15s ./internal/protocol
+  network:
+    name: Multi-peer TLS, relay, routing and model checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          python-version: '3.10'
-      - name: Install the locked client dependency profile
+          go-version: "1.27.5"
+          cache: false
+      - name: Run independent state machines on loopback
         run: |
-          python -m pip install --require-hashes --only-binary=:all: -r requirements-network-lock.txt
-      - name: Exercise Agent receipt and mailbox recovery
-        if: matrix.suite == 'agents'
-        run: python -B -m unittest -v tests.test_open_repair_copy_occupied.OccupiedReplicaAgentTests tests.test_open_repair_mailbox_message_copy.MailboxMessageCopyTests.test_agent_receives_replica_memory_and_retains_statuses_after_source_loss tests.test_open_repair_mailbox_message_copy.MailboxMessageCopyTests.test_replica_memory_returns_independent_receipt_to_original_sender tests.test_open_mailbox_replica_receive tests.test_open_mailbox_copy_jobs
-      - name: Exercise ordinary receipt return and original sender confirmation
-        if: matrix.suite == 'ordinary-receipts'
-        run: python -B -m unittest -v tests.test_open_mailbox_receipt_jobs tests.test_open_ack_replica_send
-      - name: Exercise proof, HTTP deadlines and durable state
-        if: matrix.suite == 'proof-and-state'
-        run: python -B -m unittest -v tests.test_open_transport tests.test_open_repair_http tests.test_open_repair_proof tests.test_open_repair_admin tests.test_open_repair_copy_occupied.OccupiedCopyStateTests tests.test_open_repair_mailbox_consent
-
-  scale:
-    name: Synthetic routing seed ${{ matrix.seed }}
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.run_scale == true) ||
-      (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
-       github.event.label.name == 'open-network-scale')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        seed: [17, 29, 43]
-    concurrency:
-      group: open-network-scale-${{ github.event.pull_request.number || github.ref }}-${{ matrix.seed }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - name: Record immutable settings; old stronger-maintenance runs are not inputs
-        run: python3 scripts/run_open_network_ci.py --mode scale --phase initialize --seed ${{ matrix.seed }} --report-directory reports/open-scale
-      - name: Preserve initial evidence independently of test completion
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        with:
-          name: open-scale-${{ matrix.seed }}-initial-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            reports/open-scale/settings.json
-            reports/open-scale/status.json
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
-      - name: Install hashed Python runtime only; this stage does not use Node
+          go run ./cmd/measure -agents 100 -rounds 2
+          go run ./cmd/measure -agents 24 -rounds 2 -relays 3
+          go run ./cmd/measure -agents 24 -routers 32 -seeds 6 -copies 5 -spread 3
+          go run ./cmd/measure -contacts 100 -rounds 24
+          go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/vault" ./cmd/vault
+          python3 -Werror examples/exchange.py "$RUNNER_TEMP/vault"
+          python3 -Werror examples/overlay.py "$RUNNER_TEMP/vault"
+      - name: Reproduce logical scale evidence
         run: |
-          python -m pip install --require-hashes --only-binary=:all: -r requirements-network-lock.txt
-      - name: Run 100 nodes and 1000 identical queries per phase with current bounded maintenance
-        run: python scripts/run_open_network_ci.py --mode scale --phase run --seed ${{ matrix.seed }} --report-directory reports/open-scale
-      - name: Refuse empty, stale-profile or interrupted results
-        if: always()
-        run: python3 scripts/run_open_network_ci.py --mode scale --phase finalize --seed ${{ matrix.seed }} --report-directory reports/open-scale
-      - name: Preserve full synthetic results, causal progress and classified errors
-        if: always()
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        with:
-          name: open-scale-${{ matrix.seed }}-final-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            reports/open-scale/settings.json
-            reports/open-scale/status.json
-            reports/open-scale/progress.jsonl
-            reports/open-scale/errors.jsonl
-            reports/open-scale/results.json
-          if-no-files-found: error
-          retention-days: 1
+          go run ./cmd/model -trials 2000 > "$RUNNER_TEMP/model.json"
+          cmp "$RUNNER_TEMP/model.json" docs/evidence/model.json
+          go run ./cmd/model -expected 10000000000000,100000000000000,1000000000000000,100000000000000000 -trials 2000 > "$RUNNER_TEMP/sparse.json"
+          cmp "$RUNNER_TEMP/sparse.json" docs/evidence/sparse.json
+      - name: Check portable release archives
+        run: python3 scripts/package.py --platform linux-amd64 --out "$RUNNER_TEMP/packages"

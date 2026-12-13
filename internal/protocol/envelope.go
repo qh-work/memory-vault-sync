@@ -1,0 +1,232 @@
+package protocol
+
+import (
+	"crypto/hpke"
+	"encoding/binary"
+	"time"
+)
+
+// Claim contains just the information that can be disclosed to a peer.
+// Local graph edges, search terms, delivery addresses and request IDs stay local.
+type Claim struct {
+	Author  string   `json:"author"`
+	Nonce   string   `json:"nonce"`
+	Created int64    `json:"created"`
+	Kind    string   `json:"kind"`
+	Text    string   `json:"text"`
+	Tags    []string `json:"tags,omitempty"`
+}
+
+type Record struct {
+	Claim
+	ID        string `json:"id"`
+	Signature []byte `json:"signature"`
+}
+
+func CheckClaim(kind, text string, tags []string) error {
+	switch kind {
+	case "note", "fact", "decision", "preference", "goal", "progress", "correction", "experience":
+	default:
+		return ErrInvalid
+	}
+	if err := Text(text, MaxRecordBytes); err != nil {
+		return err
+	}
+	if len(tags) > 12 {
+		return ErrInvalid
+	}
+	seen := map[string]bool{}
+	for _, tag := range tags {
+		if err := Text(tag, 64); err != nil {
+			return err
+		}
+		if seen[tag] {
+			return ErrInvalid
+		}
+		seen[tag] = true
+	}
+	return nil
+}
+
+func (i *Identity) Record(kind, text string, tags []string, now time.Time) (Record, error) {
+	if err := CheckClaim(kind, text, tags); err != nil {
+		return Record{}, err
+	}
+	c := Claim{i.ID, RandomID(), now.Unix(), kind, text, tags}
+	sig, err := i.sign("memory", c)
+	if err != nil {
+		return Record{}, err
+	}
+	return Record{c, Digest(sig), sig}, nil
+}
+
+func (r Record) Verify(author string, now int64) error {
+	if r.Author != author || !ValidID(r.Nonce) || r.Created < 1 || r.Created > now+MaxClockSkew ||
+		r.ID != Digest(r.Signature) || !verify(author, "memory", r.Claim, r.Signature) {
+		return ErrAuth
+	}
+	return CheckClaim(r.Kind, r.Text, r.Tags)
+}
+
+// The application never interprets a message or a record as a command.
+type Content struct {
+	Text    string   `json:"text,omitempty"`
+	Records []Record `json:"records,omitempty"`
+	ReplyTo string   `json:"reply_to,omitempty"`
+}
+
+func (c Content) Validate(author string, now int64) error {
+	if c.Text == "" && len(c.Records) == 0 || len(c.Records) > MaxAttachments || c.ReplyTo != "" && !ValidID(c.ReplyTo) {
+		return ErrInvalid
+	}
+	if c.Text != "" {
+		if err := Text(c.Text, MaxMessageBytes); err != nil {
+			return err
+		}
+	}
+	seen := map[string]bool{}
+	for _, r := range c.Records {
+		if seen[r.ID] {
+			return ErrInvalid
+		}
+		if err := r.Verify(author, now); err != nil {
+			return err
+		}
+		seen[r.ID] = true
+	}
+	return nil
+}
+
+type Header struct {
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Created int64  `json:"created"`
+	Expires int64  `json:"expires"`
+}
+type commitment struct {
+	Header
+	Digest string `json:"digest"`
+}
+type Packet struct {
+	Header
+	Cipher    []byte `json:"cipher"`
+	Signature []byte `json:"signature"`
+}
+
+func (p Packet) ID() string          { return Digest(p.Signature) }
+func (p Packet) binding() commitment { return commitment{p.Header, Digest(p.Cipher)} }
+
+func (p Packet) Verify(now int64) error {
+	if !ValidID(p.To) || p.From == p.To || len(p.Cipher) < 1024+48 || (len(p.Cipher)-48)%1024 != 0 || len(p.Cipher) > MaxCiphertext ||
+		p.Created <= 0 || p.Created > now+MaxClockSkew || p.Expires < p.Created+60 || p.Expires > p.Created+MaxTTL {
+		return ErrInvalid
+	}
+	if p.Expires <= now {
+		return ErrExpired
+	}
+	if !verify(p.From, "packet", p.binding(), p.Signature) {
+		return ErrAuth
+	}
+	return nil
+}
+
+// HPKE base mode with a domain-bound Ed25519 signature over header and ciphertext.
+// The encrypted inner length hides exact message sizes within 1 KiB buckets.
+func (i *Identity) Seal(to Card, c Content, ttl int64, now time.Time) (Packet, error) {
+	if ttl < 60 || ttl > MaxTTL || to.ID == i.ID {
+		return Packet{}, ErrInvalid
+	}
+	if err := to.Verify(now.Unix()); err != nil {
+		return Packet{}, err
+	}
+	if err := c.Validate(i.ID, now.Unix()); err != nil {
+		return Packet{}, err
+	}
+	raw, err := Encode(c)
+	if err != nil {
+		return Packet{}, err
+	}
+	padded := make([]byte, ((len(raw)+4+1023)/1024)*1024)
+	if len(padded)+48 > MaxCiphertext {
+		return Packet{}, ErrCapacity
+	}
+	binary.BigEndian.PutUint32(padded, uint32(len(raw)))
+	copy(padded[4:], raw)
+	h := Header{i.ID, to.ID, now.Unix(), now.Unix() + ttl}
+	info, err := signedBytes("hpke", h)
+	if err != nil {
+		return Packet{}, err
+	}
+	key, err := kem.NewPublicKey(to.Box)
+	if err != nil {
+		return Packet{}, ErrInvalid
+	}
+	sealed, err := hpke.Seal(key, hpke.HKDFSHA256(), hpke.AES256GCM(), info, padded)
+	clear(padded)
+	if err != nil {
+		return Packet{}, ErrAuth
+	}
+	p := Packet{Header: h, Cipher: sealed}
+	p.Signature, err = i.sign("packet", p.binding())
+	return p, err
+}
+
+func (i *Identity) Open(p Packet, now int64) (Content, error) {
+	if p.To != i.ID {
+		return Content{}, ErrAuth
+	}
+	if err := p.Verify(now); err != nil {
+		return Content{}, err
+	}
+	info, err := signedBytes("hpke", p.Header)
+	if err != nil {
+		return Content{}, err
+	}
+	padded, err := hpke.Open(i.box, hpke.HKDFSHA256(), hpke.AES256GCM(), info, p.Cipher)
+	if err != nil || len(padded) < 4 || len(padded)%1024 != 0 {
+		return Content{}, ErrAuth
+	}
+	defer clear(padded)
+	n := int(binary.BigEndian.Uint32(padded))
+	if n < 1 || n > len(padded)-4 || len(padded)-4-n >= 1024 {
+		return Content{}, ErrInvalid
+	}
+	for _, v := range padded[4+n:] {
+		if v != 0 {
+			return Content{}, ErrInvalid
+		}
+	}
+	var c Content
+	if err := DecodeCanonical(padded[4:4+n], &c); err != nil {
+		return Content{}, err
+	}
+	return c, c.Validate(p.From, now)
+}
+
+type Saved struct {
+	ID   string `json:"id"`
+	From string `json:"from"`
+	To   string `json:"to"`
+	At   int64  `json:"at"`
+}
+type Receipt struct {
+	Saved
+	Signature []byte `json:"signature"`
+}
+
+func (i *Identity) Receipt(p Packet, at int64) (Receipt, error) {
+	if p.To != i.ID {
+		return Receipt{}, ErrAuth
+	}
+	r := Receipt{Saved: Saved{p.ID(), p.From, p.To, at}}
+	sig, err := i.sign("saved", r.Saved)
+	r.Signature = sig
+	return r, err
+}
+func (r Receipt) Verify(id string, h Header, now int64) error {
+	if r.ID != id || r.From != h.From || r.To != h.To || r.At < h.Created-MaxClockSkew || r.At >= h.Expires || r.At > now+MaxClockSkew ||
+		!verify(h.To, "saved", r.Saved, r.Signature) {
+		return ErrAuth
+	}
+	return nil
+}
