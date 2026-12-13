@@ -29,7 +29,14 @@ const help = `Memory Vault — encrypted peer memory and agent mail
 vault demo                         Run a disposable loopback exchange
 vault version                      Print the release version
 vault init    --profile NAME
-vault agent   --profile NAME [--allow recall,remember,receive,send] [--to NAME=ID]
+vault remember --profile NAME [--topic NAME] [--aka WORDS]   Read one note from stdin
+vault recall   --profile NAME [--brief]                      Read one query from stdin
+vault send     --profile NAME --chat NAME [--request KEY]    Read one approved text
+vault receive  --profile NAME --chat NAME [--after CURSOR]   Preview one page
+vault invite   --profile NAME --as NAME [--expect ID | --renew] [--scope SCOPE] [--listen IP:PORT | --via ID]
+vault pair     --profile NAME --as NAME [same options except --renew]       Read invitation from stdin
+vault unpair   --profile NAME --as NAME                      Revoke this contact
+vault agent   --profile NAME [--notes] [--chat NAME] [--allow recall,remember,receive,send] [--to NAME=ID]
 vault mcp     --profile NAME [same access options as agent]
 vault init    --state DIR --key-file FILE
 vault run     --state DIR --key-file FILE [--admin] [--send] [network options]
@@ -39,8 +46,12 @@ vault restore --state NEW_DIR --key-file FILE --from BACKUP
 
 Use --profile NAME or separate --state DIR --key-file FILE paths.
 Agent and MCP provide only recall unless the host explicitly adds tools.
+--notes creates a missing profile and grants local recall and remember.
+--brief shows one unambiguous local hit or a review/missing status.
+--chat selects one paired contact and enables two-way mail with automatic retries.
+Pair only over a private channel. Never put a live invitation into a prompt.
 Agent reads short JSON lines such as {"recall":"topic"}. MCP uses JSON-RPC.
-Run has a larger host API. Only run --admin can grant trust or approve records.
+Run has a larger host API. Grant full permissions or import records only in run --admin.
 Network use is opt-in. Compact agents cannot start sync or change their tools.
 
 Network options
@@ -87,6 +98,10 @@ func output(w io.Writer, value any) error {
 }
 
 type settings struct {
+	create, notes, brief, renew               bool
+	as, chat, expect, via                     string
+	topic, aka, request                       string
+	after                                     uint64
 	access                                    *api.Access
 	state, key, out, scope, listen, advertise string
 	online, admin, send, router               bool
@@ -100,20 +115,59 @@ func parse(command string, args []string) (settings, error) {
 	var recipients []string
 	fs := flag.NewFlagSet("vault", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	fs.StringVar(&profile, "profile", "", "")
-	fs.StringVar(&c.state, "state", "", "")
-	fs.StringVar(&c.key, "key-file", "", "")
+	// Reject ambiguous choices instead of silently accepting a later alias,
+	// profile or network scope. Only the allowlist of --to values repeats.
+	choice := func(dst *string, name, def string) {
+		*dst = def
+		seen := false
+		fs.Func(name, "", func(value string) error {
+			if seen || value == "" {
+				return p.ErrInvalid
+			}
+			seen = true
+			*dst = value
+			return nil
+		})
+	}
+	choice(&profile, "profile", "")
+	choice(&c.state, "state", "")
+	choice(&c.key, "key-file", "")
+	if command == "recall" || command == "agent" || command == "mcp" {
+		fs.BoolVar(&c.brief, "brief", false, "")
+	}
 	switch command {
-	case "init":
+	case "init", "recall":
+	case "remember":
+		choice(&c.topic, "topic", "")
+		choice(&c.aka, "aka", "")
+		choice(&c.request, "request", "")
+	case "send", "receive":
+		choice(&c.chat, "chat", "")
+		if command == "send" {
+			choice(&c.request, "request", "")
+		} else {
+			fs.Uint64Var(&c.after, "after", 0, "")
+		}
+	case "invite", "pair", "unpair":
+		choice(&c.as, "as", "")
+		if command == "invite" {
+			fs.BoolVar(&c.renew, "renew", false, "")
+		}
+		if command != "unpair" {
+			choice(&c.expect, "expect", "")
+			choice(&c.listen, "listen", "")
+			choice(&c.scope, "scope", string(link.Loopback))
+			choice(&c.via, "via", "")
+		}
 	case "restore":
-		fs.StringVar(&c.out, "from", "", "")
+		choice(&c.out, "from", "")
 	case "backup":
-		fs.StringVar(&c.out, "out", "", "")
+		choice(&c.out, "out", "")
 	case "serve", "run", "mcp", "agent":
 		fs.BoolVar(&c.online, "network", false, "")
-		fs.StringVar(&c.listen, "listen", "", "")
-		fs.StringVar(&c.advertise, "advertise", "", "")
-		fs.StringVar(&c.scope, "scope", string(link.Loopback), "")
+		choice(&c.listen, "listen", "")
+		choice(&c.advertise, "advertise", "")
+		choice(&c.scope, "scope", string(link.Loopback))
 		fs.BoolVar(&c.router, "router", false, "")
 		fs.Int64Var(&c.directory, "directory", 0, "")
 		fs.DurationVar(&c.interval, "sync-every", 0, "")
@@ -126,7 +180,9 @@ func parse(command string, args []string) (settings, error) {
 			fs.BoolVar(&c.send, "send", false, "")
 		}
 		if command == "agent" || command == "mcp" {
-			fs.StringVar(&allow, "allow", "recall", "")
+			choice(&allow, "allow", "")
+			fs.BoolVar(&c.notes, "notes", false, "")
+			choice(&c.chat, "chat", "")
 			fs.Func("to", "", func(arg string) error { recipients = append(recipients, arg); return nil })
 		}
 	default:
@@ -135,11 +191,60 @@ func parse(command string, args []string) (settings, error) {
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
 		return c, p.ErrInvalid
 	}
-	if command == "agent" || command == "mcp" {
-		var err error
-		c.access, err = api.NewAccess(allow, recipients)
-		if err != nil {
-			return c, err
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	if set["chat"] && !v.ValidName(c.chat) || (command == "send" || command == "receive") && !set["chat"] {
+		return c, p.ErrInvalid
+	}
+	switch command {
+	case "invite", "pair", "unpair":
+		if !v.ValidName(c.as) || c.renew && set["expect"] || set["expect"] && !p.ValidID(c.expect) || set["via"] && !p.ValidID(c.via) ||
+			set["via"] && set["listen"] {
+			return c, p.ErrInvalid
+		}
+		if command != "unpair" {
+			c.create = profile != "" && c.via == "" && !c.renew
+			if c.via == "" && c.listen == "" {
+				if c.scope != string(link.Loopback) {
+					return c, p.ErrInvalid
+				}
+				c.listen = "127.0.0.1:0"
+			}
+		}
+	case "remember", "recall":
+		c.create = command == "remember" && profile != ""
+		grants := "recall"
+		if command == "remember" {
+			grants += ",remember"
+		}
+		c.access, _ = api.NewAccess(grants, nil)
+	case "agent", "mcp":
+		if !set["allow"] {
+			allow = "recall"
+		}
+		if c.notes || c.chat != "" {
+			// Shortcut permissions are complete, never modifiers of raw flags.
+			for name := range set {
+				switch name {
+				case "profile", "state", "key-file", "notes", "chat", "brief":
+				default:
+					return c, p.ErrInvalid
+				}
+			}
+			if c.notes {
+				if profile == "" && c.chat == "" {
+					return c, p.ErrInvalid
+				}
+				allow = "recall,remember"
+				c.create = c.chat == ""
+			}
+		}
+		if c.chat == "" {
+			var err error
+			c.access, err = api.NewAccess(allow, recipients)
+			if err != nil {
+				return c, err
+			}
 		}
 	}
 	if profile != "" {
@@ -209,7 +314,19 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return err
 	}
 	path := filepath.Join(c.state, "vault.db")
-	if command == "init" {
+	create := command == "init"
+	if c.create {
+		_, stateErr := os.Lstat(path)
+		_, keyErr := os.Lstat(c.key)
+		if errors.Is(stateErr, os.ErrNotExist) && errors.Is(keyErr, os.ErrNotExist) {
+			create = true
+		}
+		// Partially present profiles must be repaired by their operator.
+		if !create && (stateErr != nil || keyErr != nil) {
+			return os.ErrNotExist
+		}
+	}
+	if create {
 		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 			return os.ErrExist
 		}
@@ -229,7 +346,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		}
 		return output(out, map[string]string{"id": id, "version": p.Version})
 	}
-	db, err := s.Open(path, key, command == "init")
+	db, err := s.Open(path, key, create)
 	clear(key)
 	if err != nil {
 		return err
@@ -243,6 +360,25 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 			return err
 		}
 		return output(out, map[string]bool{"encrypted": true})
+	}
+	if c.as != "" {
+		return pairCommand(ctx, db, c, command, in, out)
+	}
+	if c.chat != "" {
+		offline, err := v.New(db, v.Options{})
+		if err != nil {
+			return err
+		}
+		chat, err := offline.Chat(c.chat)
+		if err != nil {
+			return err
+		}
+		c.access, err = api.NewChatAccess(c.chat, chat.ID, c.notes)
+		if err != nil {
+			return err
+		}
+		c.online, c.scope, c.listen, c.via = true, string(chat.Scope), chat.Bind, chat.Via
+		c.interval = 5 * time.Second
 	}
 	return serve(ctx, db, c, command, in, out)
 }
@@ -265,7 +401,10 @@ func serve(parent context.Context, db *s.DB, c settings, mode string, in io.Read
 	if err != nil {
 		return err
 	}
-	local := api.Server{Vault: vault, Access: c.access, Admin: c.admin, Send: c.send, Online: c.online}
+	local := api.Server{Vault: vault, Access: c.access, Admin: c.admin, Send: c.send, Online: c.online, Brief: c.brief}
+	if mode == "remember" || mode == "recall" || mode == "send" || mode == "receive" {
+		return single(ctx, &local, c, mode, in, out)
+	}
 	addr := c.advertise
 	networkErr := make(chan error, 1)
 	if c.listen != "" {
@@ -277,7 +416,11 @@ func serve(parent context.Context, db *s.DB, c settings, mode string, in io.Read
 		if addr == "" {
 			addr = listener.Addr().String()
 		}
-		wg.Go(func() { networkErr <- network.Serve(ctx, listener, vault.Handle) })
+		handler := vault.Handle
+		if c.chat != "" {
+			handler = local.ChatHandler
+		}
+		wg.Go(func() { networkErr <- network.Serve(ctx, listener, handler) })
 	}
 	if addr != "" {
 		a, err := netip.ParseAddrPort(addr)
@@ -315,7 +458,14 @@ func serve(parent context.Context, db *s.DB, c settings, mode string, in io.Read
 	if c.listen != "" && (c.interval == 0 || c.interval > time.Minute) {
 		every("expiry", time.Minute, func() error { _, err := vault.Sweep(256); return err })
 	}
-	every("sync", c.interval, func() error { _, err := vault.Tick(ctx, 16); return err })
+	if c.chat != "" {
+		// Flush this contact's overdue work once at startup, with a short
+		// deadline. Idle relay checks back off on subsequent ticks.
+		_ = local.SyncChat(ctx, false)
+		every("chat", c.interval, func() error { return local.SyncChat(ctx, true) })
+	} else {
+		every("sync", c.interval, func() error { _, err := vault.Tick(ctx, 16); return err })
+	}
 	every("routes", c.routeEvery, func() error {
 		if _, err := vault.Card(local.Endpoints); err != nil {
 			return err

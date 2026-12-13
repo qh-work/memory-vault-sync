@@ -5,8 +5,15 @@ import (
 	s "github.com/qh-work/memory-vault-sync/internal/store"
 )
 
-func recordTerms(r p.Record) map[string]int {
+func recordTerms(r p.Record, labels Labels) map[string]int {
 	terms := tokens(r.Text, true)
+	for _, label := range []string{labels.Topic, labels.Aka} {
+		if label != "" {
+			for term := range tokens(label, true) {
+				terms[term] += 8
+			}
+		}
+	}
 	for _, tag := range r.Tags {
 		for term := range tokens(tag, true) {
 			terms[term] += 8
@@ -82,7 +89,24 @@ func (v *Vault) Forget(id string) error {
 		if err != nil {
 			return err
 		}
-		for word := range recordTerms(r) {
+		if hint := changeKey(tx, r, g.Seq); hint != "" {
+			if err := tx.Delete("postings", hint); err != nil {
+				return err
+			}
+		}
+		if g.Topic != "" {
+			key := topicKey(tx, g.Topic)
+			head, ok, err := s.Get[topicHead](tx, "topics", key)
+			if err != nil {
+				return err
+			}
+			if ok && head.ID == id {
+				if err := tx.Delete("topics", key); err != nil {
+					return err
+				}
+			}
+		}
+		for word := range recordTerms(r, g.Labels) {
 			prefix := tx.Blind("term", word)
 			index := prefix + s.Number(^g.Seq)
 			row, err := s.MustGet[posting](tx, "postings", index)

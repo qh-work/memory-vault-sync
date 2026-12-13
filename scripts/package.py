@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build allowlisted, portable ZIPs or verify a downloaded release offline."""
+"""Build allowlisted native ZIPs and local-notes MCPBs, or verify them offline."""
 
 from __future__ import annotations
 
@@ -15,18 +15,25 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from mcpb import manifest as mcpb_manifest
+
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS = tuple(f"{os_name}-{arch}" for os_name in ("linux", "darwin", "windows")
                   for arch in ("amd64", "arm64"))
+NOTICES = ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt")
 FILES = (
+    "llms.txt", ".well-known/agent-memory.json", "docs/QUICKSTART.md",
+    "examples/continuation.py", "examples/small-model/README.md", "examples/small-model/check.py",
+    "examples/small-model/heldout_domain.py", "examples/small-model/measurement.json",
+    "examples/small-model/model.py", "examples/small-model/proposals.json", "examples/small-model/proposals.py",
     "README.md", "PROTOCOL.md", "SECURITY.md", "AI_START_HERE.md", "CHANGELOG.md", "CONTRIBUTING.md",
-    "LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt", "docs/SCALING.md", "docs/OPERATIONS.md",
+    *NOTICES, "docs/SCALING.md", "docs/OPERATIONS.md",
     "docs/capacity.html", "clients/python/vault.py", "clients/node/vault.mjs",
-    "clients/node/vault.d.mts", "examples/exchange.py", "examples/overlay.py",
+    "clients/node/vault.d.mts", "examples/exchange.py", "examples/overlay.py", "examples/relay.py",
     "testdata/envelope.json", "docs/evidence/compact.json", "docs/evidence/direct.json",
     "docs/evidence/mailbox.json", "docs/evidence/memory.json", "docs/evidence/model.json",
-    "docs/evidence/relay.json", "docs/evidence/routed.json", "docs/evidence/slow.json",
-    "docs/evidence/sparse.json", "docs/evidence/nat.json", "docs/evidence/double-nat.json",
+    "docs/evidence/relay.json", "docs/evidence/routed.json", "docs/evidence/route-trials.json",
+    "docs/evidence/slow.json", "docs/evidence/sparse.json", "docs/evidence/nat.json", "docs/evidence/double-nat.json",
 )
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 GO = "go1.27.5"
@@ -55,6 +62,13 @@ def entry(archive: zipfile.ZipFile, name: str, data: bytes, executable: bool = F
     archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 
+def source_bytes(name: str) -> bytes:
+    src = ROOT / name
+    if not src.is_file() or src.is_symlink():
+        raise ValueError(f"missing regular distribution file {name}")
+    return src.read_bytes()
+
+
 def build(out: Path, target: str, tag: str) -> dict:
     os_name, arch = target.split("-")
     binary = "vault.exe" if os_name == "windows" else "vault"
@@ -72,12 +86,17 @@ def build(out: Path, target: str, tag: str) -> dict:
         with zipfile.ZipFile(path, "x") as package:
             entry(package, f"{base}/{binary}", payload, True)
             for name in FILES:
-                src = ROOT / name
-                if not src.is_file() or src.is_symlink():
-                    raise ValueError(f"missing regular distribution file {name}")
-                entry(package, f"{base}/{name}", src.read_bytes())
+                entry(package, f"{base}/{name}", source_bytes(name))
+    installer = out / f"memory-vault-notes-{tag}-{target}.mcpb"
+    with zipfile.ZipFile(installer, "x") as bundle:
+        entry(bundle, "manifest.json", mcpb_manifest(tag, target))
+        entry(bundle, f"server/{binary}", payload, True)
+        for name in NOTICES:
+            entry(bundle, name, source_bytes(name))
     return {"platform": target, "file": path.name, "size": path.stat().st_size,
-            "sha256": digest(path.read_bytes()), "executable_sha256": digest(payload)}
+            "sha256": digest(path.read_bytes()), "executable_sha256": digest(payload),
+            "mcpb": {"file": installer.name, "size": installer.stat().st_size,
+                     "sha256": digest(installer.read_bytes())}}
 
 
 def check_guide(archive: zipfile.ZipFile, name: str) -> None:
@@ -90,10 +109,36 @@ def check_guide(archive: zipfile.ZipFile, name: str) -> None:
             raise ValueError(f"missing offline guide target {path}")
 
 
-def verify(out: Path, expected_commit: str | None = None) -> None:
+def check_entries(archive: zipfile.ZipFile, names: list[str], executable: str) -> None:
+    if archive.namelist() != names or archive.testzip() is not None:
+        raise ValueError("unexpected archive contents")
+    for item in archive.infolist():
+        mode = 0o755 if item.filename == executable else 0o644
+        if item.create_system != 3 or item.external_attr >> 16 != (stat.S_IFREG | mode):
+            raise ValueError("unexpected archive file permissions")
+        if item.date_time != FIXED_TIME:
+            raise ValueError("unexpected archive timestamp")
+
+
+def verify(out: Path, expected_commit: str | None = None, *, release: bool = False) -> None:
+    source_tag = version() if release else None
+    if release:
+        files = {"manifest.json", "SHA256SUMS"}
+        for target in PLATFORMS:
+            files.add(f"memory-vault-{source_tag}-{target}.zip")
+            files.add(f"memory-vault-notes-{source_tag}-{target}.mcpb")
+        if {f.name for f in out.iterdir()} != files or any(
+                (out / f).is_symlink() or not (out / f).is_file() for f in files):
+            raise ValueError("expected exactly six ZIP and MCPB pairs, manifest.json and SHA256SUMS")
+        if expected_commit is None:
+            expected_commit = command("git", "rev-parse", "HEAD")
     manifest = (out / "manifest.json").read_bytes()
     meta = json.loads(manifest)
+    if meta.get("project") != "qh-work/memory-vault-sync" or meta.get("go") != GO or meta.get("cgo") is not False:
+        raise ValueError("unexpected project or toolchain")
     tag = meta["version"]
+    if release and tag != source_tag:
+        raise ValueError("unexpected release version")
     if not re.fullmatch(r"v[0-9a-z.-]+", tag) or not re.fullmatch("[0-9a-f]{40}", meta["commit"]):
         raise ValueError("invalid release metadata")
     if expected_commit is not None and meta["commit"] != expected_commit:
@@ -114,33 +159,52 @@ def verify(out: Path, expected_commit: str | None = None) -> None:
         binary = "vault.exe" if target.startswith("windows-") else "vault"
         with zipfile.ZipFile(path) as archive:
             expected = [f"{base}/{name}" for name in (binary, *FILES)]
-            if archive.namelist() != expected or archive.testzip() is not None:
-                raise ValueError("unexpected archive contents")
-            for name in expected:
+            check_entries(archive, expected, expected[0])
+            for name in FILES:
+                member = f"{base}/{name}"
+                if release and archive.read(member) != source_bytes(name):
+                    raise ValueError(f"archive differs from release source: {name}")
                 if name.endswith(".md"):
-                    check_guide(archive, name)
+                    check_guide(archive, member)
             if digest(archive.read(expected[0])) != bundle["executable_sha256"]:
                 raise ValueError("executable mismatch")
-            if archive.getinfo(expected[0]).external_attr >> 16 != (stat.S_IFREG | 0o755):
-                raise ValueError("unexpected executable permissions")
+            installer = out / f"memory-vault-notes-{tag}-{target}.mcpb"
+            sha = digest(installer.read_bytes())
+            if bundle["mcpb"] != {"sha256": sha, "file": installer.name, "size": installer.stat().st_size}:
+                raise ValueError("MCPB mismatch")
+            sums.append(f"{sha}  {installer.name}")
+            with zipfile.ZipFile(installer) as local:
+                exe = f"server/{binary}"
+                check_entries(local, ["manifest.json", exe, *NOTICES], exe)
+                if local.read("manifest.json") != mcpb_manifest(tag, target):
+                    raise ValueError("unexpected tools or permissions")
+                if local.read(exe) != archive.read(expected[0]):
+                    raise ValueError("MCPB and ZIP executables differ")
+                for name in NOTICES:
+                    if local.read(name) != archive.read(f"{base}/{name}"):
+                        raise ValueError("MCPB and ZIP notices differ")
+    if release and seen != set(PLATFORMS):
+        raise ValueError("release manifest must list all six platforms")
     if not seen or (out / "SHA256SUMS").read_text().splitlines() != sums:
         raise ValueError("invalid checksum manifest")
-    print(f"Verified {len(seen)} archive(s) for {tag} at {meta['commit']}")
+    print(f"Verified {len(seen)} ZIP + MCPB pair(s) for {tag} at {meta['commit']}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path, help="empty build folder or download folder")
     parser.add_argument("--platform", choices=PLATFORMS, action="append")
-    parser.add_argument("--release", action="store_true", help="require a clean release checkout and every target")
-    parser.add_argument("--verify-only", action="store_true")
-    parser.add_argument("--expect-commit")
+    parser.add_argument("--release", action="store_true", help="require all six targets and matching source files")
+    parser.add_argument("--verify-only", action="store_true", help="check existing archives without building")
+    parser.add_argument("--expect-commit", help="independently verified full commit ID (release default: Git HEAD)")
     args = parser.parse_args()
     out = args.out.resolve()
+    if args.release and args.platform:
+        parser.error("release requires every platform")
     if args.verify_only:
-        verify(out, args.expect_commit)
+        verify(out, args.expect_commit, release=args.release)
         return
-    if args.release and (args.platform or command("git", "status", "--porcelain")):
+    if args.release and command("git", "status", "--porcelain"):
         parser.error("release requires every platform from a clean checkout")
     tag = version()
     commit = command("git", "rev-parse", "HEAD")
@@ -157,9 +221,11 @@ def main() -> None:
                 "go": GO, "cgo": False, "archives": bundles}
     manifest = (json.dumps(metadata, indent=2, sort_keys=True) + "\n").encode()
     (out / "manifest.json").write_bytes(manifest)
-    sums = [f"{digest(manifest)}  manifest.json"] + [f"{b['sha256']}  {b['file']}" for b in bundles]
+    sums = [f"{digest(manifest)}  manifest.json"]
+    for bundle in bundles:
+        sums.extend(f"{part['sha256']}  {part['file']}" for part in (bundle, bundle["mcpb"]))
     (out / "SHA256SUMS").write_bytes(("\n".join(sums) + "\n").encode())
-    verify(out, commit)
+    verify(out, commit, release=args.release)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,8 @@ cookies*.json
 # Generated release packages are not source files or private Vault locations.
 dist/
 build/
+*.mcpb
+memory-vault-v*.zip
 
 # Private state, credentials and generated deliverables
 *.db

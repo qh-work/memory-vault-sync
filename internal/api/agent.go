@@ -3,9 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json/jsontext"
-	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
@@ -17,9 +17,23 @@ import (
 type Access struct {
 	enabled    map[string]bool
 	recipients map[string]string
+	chat       string
 }
 
-var shortName = regexp.MustCompile("^[a-z][a-z0-9_-]{0,23}$")
+// NewChatAccess is bound to a host-resolved contact. Optional notes still
+// require explicit consent because a model may copy a note into an outgoing text.
+func NewChatAccess(name, id string, notes bool) (*Access, error) {
+	allow := "receive,send"
+	if notes {
+		allow += ",remember,recall"
+	}
+	a, err := NewAccess(allow, []string{name + "=" + id})
+	if err != nil {
+		return nil, err
+	}
+	a.chat = id
+	return a, nil
+}
 
 func NewAccess(allow string, destinations []string) (*Access, error) {
 	a := &Access{enabled: map[string]bool{}, recipients: map[string]string{}}
@@ -34,7 +48,7 @@ func NewAccess(allow string, destinations []string) (*Access, error) {
 	}
 	for _, spec := range destinations {
 		name, id, ok := strings.Cut(spec, "=")
-		if !ok || !shortName.MatchString(name) || !p.ValidID(id) || a.recipients[name] != "" || name == "local" || name == "peer" {
+		if !ok || !v.ValidName(name) || !p.ValidID(id) || a.recipients[name] != "" {
 			return nil, p.ErrInvalid
 		}
 		for _, other := range a.recipients {
@@ -64,6 +78,8 @@ func (a *Access) sender(id string) string {
 }
 
 type preview struct {
+	Topic       string `json:"topic,omitempty"`
+	Review      bool   `json:"check,omitzero"`
 	Text        string `json:"text"`
 	From        string `json:"from"`
 	Short       bool   `json:"truncated,omitzero"`
@@ -91,6 +107,32 @@ func excerpt(text, from string) preview {
 	return preview{From: from, Text: text}
 }
 
+// The named listener is a mail endpoint for exactly one authenticated peer.
+func (s *Server) ChatHandler(peer string, r p.Request) (p.Response, error) {
+	if s.Access == nil || peer == "" || peer != s.Access.chat || r.Op != "deliver" {
+		return p.Response{}, p.ErrAuth
+	}
+	return s.Vault.Handle(peer, r)
+}
+
+func (s *Server) SyncChat(ctx context.Context, scheduled bool) error {
+	if s.Access == nil || s.Access.chat == "" || !s.Online {
+		return p.ErrAuth
+	}
+	attempt, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	return s.Vault.SyncChat(attempt, s.Access.chat, scheduled, false)
+}
+
+func (s *Server) PollChat(ctx context.Context) error {
+	if s.Access == nil || s.Access.chat == "" || !s.Online {
+		return p.ErrAuth
+	}
+	attempt, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	return s.Vault.SyncChat(attempt, s.Access.chat, false, true)
+}
+
 // HandleAgent accepts one small object per call. The regular run interface
 // is never used as a fallback for malformed or unknown agent requests.
 func (s *Server) HandleAgent(ctx context.Context, line []byte) any {
@@ -105,7 +147,7 @@ func (s *Server) HandleAgent(ctx context.Context, line []byte) any {
 	args := map[string]jsontext.Value{}
 	for name, value := range raw {
 		switch name {
-		case "to", "request", "after":
+		case "to", "request", "after", "topic", "aka":
 			args[name] = value
 		case "remember", "recall", "receive", "send":
 			if op != "" {
@@ -132,10 +174,10 @@ func (s *Server) HandleAgent(ctx context.Context, line []byte) any {
 	if err != nil {
 		return failure(err)
 	}
-	return s.agentCall(ctx, op, data)
+	return s.agentCall(ctx, op, data, false)
 }
 
-func (s *Server) agentCall(ctx context.Context, op string, args []byte) any {
+func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool) any {
 	if !s.Access.allows(op) {
 		return failure(p.ErrAuth)
 	}
@@ -148,8 +190,34 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte) any {
 	if len(args) > 4096 || !strings.HasPrefix(strings.TrimSpace(string(args)), "{") {
 		return failure(p.ErrInvalid)
 	}
+	var params map[string]jsontext.Value
+	if p.Decode(args, &params) != nil {
+		return failure(p.ErrInvalid)
+	}
+	for k, val := range params {
+		if string(val) == "null" || string(val) == `""` || mcp && (k == "request" || (k == "to" && s.Access.chat != "")) {
+			return failure(p.ErrInvalid)
+		}
+	}
 	switch op {
-	case "remember", "send":
+	case "remember":
+		var a struct {
+			Text    string `json:"text"`
+			Request string `json:"request"`
+			v.Labels
+		}
+		if p.Decode(args, &a) != nil {
+			return failure(p.ErrInvalid)
+		}
+		// Write-only collectors cannot advance a topic or probe its state.
+		if a.Topic != "" && !s.Access.allows("recall") {
+			return failure(p.ErrAuth)
+		}
+		if err := s.Vault.SaveNote(a.Text, a.Labels, a.Request); err != nil {
+			return failure(err)
+		}
+		return object{"ok": true, "saved": true}
+	case "send":
 		var a struct {
 			Text    string `json:"text"`
 			Request string `json:"request"`
@@ -158,20 +226,10 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte) any {
 		if p.Decode(args, &a) != nil || len(a.Text) > 1024 || a.Text == "" {
 			return failure(p.ErrInvalid)
 		}
-		if op == "remember" {
-			if a.To != "" {
-				return failure(p.ErrInvalid)
-			}
-			if a.Request == "" {
-				a.Request = p.Digest([]byte("agent-note/1\x00" + a.Text))
-			}
-			_, err := s.Vault.Remember(v.Note{Text: a.Text, Request: a.Request, Kind: "note"})
-			if err != nil {
-				return failure(err)
-			}
-			return object{"ok": true, "saved": true}
-		}
 		id := s.Access.recipients[a.To]
+		if a.To == "" {
+			id = s.Access.chat
+		}
 		if id == "" {
 			return failure(p.ErrAuth)
 		}
@@ -181,6 +239,15 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte) any {
 		progress, err := s.Vault.Send(v.Post{Request: a.Request, To: id, Text: a.Text})
 		if err != nil {
 			return failure(err)
+		}
+		if s.Access.chat != "" && s.Online && (progress.State == "queued" || progress.State == "stored") && progress.Next <= time.Now().Unix() {
+			// The host chose this exact path. A timeout still leaves an
+			// idempotent, durable mail job; never report a speculative receipt.
+			attempt, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			if updated, err := s.Vault.Retry(attempt, progress.ID); err == nil {
+				progress = updated
+			}
 		}
 		return object{"ok": true, "state": progress.State}
 	case "recall":
@@ -196,13 +263,33 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte) any {
 		}
 		items := []preview{}
 		for _, e := range found.Hits {
+			// A small model may copy stale details even when marked obsolete.
+			// Retain the full comparison in the operator's run interface.
+			if e.Older {
+				continue
+			}
 			from := "local"
 			if !e.Local {
 				from = s.Access.sender(e.Record.Author)
 			}
 			item := excerpt(e.Record.Text, from)
 			item.Conflict = e.State == "conflicted"
+			item.Topic, item.Review = e.Topic, e.Review || v.NeedsReview(e.Record.Text)
 			items = append(items, item)
+		}
+		if s.Brief {
+			out := object{"ok": true, "untrusted": true, "status": "review"}
+			if !found.Partial {
+				switch len(found.Hits) {
+				case 0:
+					out["status"] = "missing"
+				case 1:
+					if len(items) == 1 && found.Hits[0].Local && !items[0].Short && !items[0].Review && !items[0].Conflict {
+						out["status"], out["text"] = "evidence", items[0].Text
+					}
+				}
+			}
+			return out
 		}
 		return object{"ok": true, "untrusted": true, "hits": items, "partial": found.Partial}
 	case "receive":
@@ -212,7 +299,13 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte) any {
 		if p.Decode(args, &a) != nil {
 			return failure(p.ErrInvalid)
 		}
-		entries, err := s.Vault.Receive(a.After, 3)
+		var entries []v.Delivery
+		var err error
+		if s.Access.chat != "" {
+			entries, err = s.Vault.ReceiveFrom(s.Access.chat, a.After, 3)
+		} else {
+			entries, err = s.Vault.Receive(a.After, 3)
+		}
 		if err != nil {
 			return failure(err)
 		}
@@ -225,7 +318,7 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte) any {
 			next = d.Seq
 		}
 		reply := object{"ok": true, "untrusted": true, "messages": items}
-		if len(entries) > 2 {
+		if len(entries) > 2 || s.Access.chat != "" && len(entries) > 0 {
 			reply["next"] = next
 		}
 		return reply

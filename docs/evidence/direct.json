@@ -1,22 +1,22 @@
 {
   "scope": "single_host_synthetic",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "runtime": "go1.27.5/linux/amd64",
   "gomaxprocs": 4,
   "mode": "direct_tls",
   "agents": 1000,
   "workers": 12,
-  "setup_seconds": 3.802,
-  "run_seconds": 5.036,
+  "setup_seconds": 3.152,
+  "run_seconds": 4.649,
   "expected": 2000,
   "complete": 2000,
   "failures": {},
-  "complete_per_second": 397.121,
+  "complete_per_second": 430.229,
   "latency": {
     "samples": 2000,
-    "p50_ms": 27.861,
-    "p95_ms": 47.333,
-    "p99_ms": 67.009
+    "p50_ms": 26.279,
+    "p95_ms": 42.708,
+    "p99_ms": 67.908
   },
   "database_file_bytes": 131072000
 }

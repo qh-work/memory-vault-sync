@@ -42,6 +42,11 @@ func (r Request) Validate() error {
 			return ErrInvalid
 		}
 		expect.ID, expect.Position = r.ID, r.Position
+	case "pair":
+		if r.Card == nil || !ValidID(r.ID) {
+			return ErrInvalid
+		}
+		expect.Card, expect.ID = r.Card, r.ID
 	case "publish", "join":
 		if r.Card == nil {
 			return ErrInvalid

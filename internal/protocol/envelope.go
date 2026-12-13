@@ -142,7 +142,11 @@ func (i *Identity) Seal(to Card, c Content, ttl int64, now time.Time) (Packet, e
 	if err := c.Validate(i.ID, now.Unix()); err != nil {
 		return Packet{}, err
 	}
-	raw, err := Encode(c)
+	return i.sealValue(to, c, ttl, now, "hpke")
+}
+
+func (i *Identity) sealValue(to Card, value any, ttl int64, now time.Time, role string) (Packet, error) {
+	raw, err := Encode(value)
 	if err != nil {
 		return Packet{}, err
 	}
@@ -153,7 +157,7 @@ func (i *Identity) Seal(to Card, c Content, ttl int64, now time.Time) (Packet, e
 	binary.BigEndian.PutUint32(padded, uint32(len(raw)))
 	copy(padded[4:], raw)
 	h := Header{i.ID, to.ID, now.Unix(), now.Unix() + ttl}
-	info, err := signedBytes("hpke", h)
+	info, err := signedBytes(role, h)
 	if err != nil {
 		return Packet{}, err
 	}
@@ -172,35 +176,39 @@ func (i *Identity) Seal(to Card, c Content, ttl int64, now time.Time) (Packet, e
 }
 
 func (i *Identity) Open(p Packet, now int64) (Content, error) {
+	var c Content
+	if err := i.openValue(p, now, "hpke", &c); err != nil {
+		return Content{}, err
+	}
+	return c, c.Validate(p.From, now)
+}
+
+func (i *Identity) openValue(p Packet, now int64, role string, value any) error {
 	if p.To != i.ID {
-		return Content{}, ErrAuth
+		return ErrAuth
 	}
 	if err := p.Verify(now); err != nil {
-		return Content{}, err
+		return err
 	}
-	info, err := signedBytes("hpke", p.Header)
+	info, err := signedBytes(role, p.Header)
 	if err != nil {
-		return Content{}, err
+		return err
 	}
 	padded, err := hpke.Open(i.box, hpke.HKDFSHA256(), hpke.AES256GCM(), info, p.Cipher)
 	if err != nil || len(padded) < 4 || len(padded)%1024 != 0 {
-		return Content{}, ErrAuth
+		return ErrAuth
 	}
 	defer clear(padded)
 	n := int(binary.BigEndian.Uint32(padded))
 	if n < 1 || n > len(padded)-4 || len(padded)-4-n >= 1024 {
-		return Content{}, ErrInvalid
+		return ErrInvalid
 	}
 	for _, v := range padded[4+n:] {
 		if v != 0 {
-			return Content{}, ErrInvalid
+			return ErrInvalid
 		}
 	}
-	var c Content
-	if err := DecodeCanonical(padded[4:4+n], &c); err != nil {
-		return Content{}, err
-	}
-	return c, c.Validate(p.From, now)
+	return DecodeCanonical(padded[4:4+n], value)
 }
 
 type Saved struct {

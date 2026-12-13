@@ -70,12 +70,33 @@ type Search struct {
 	NetworkAccessed bool       `json:"network_accessed"`
 }
 type rank struct {
-	ID    string
-	Score int
-	Seq   uint64
+	Older      bool
+	ID         string
+	Score      int
+	Seq        uint64
+	Direct     int
+	Conflict   bool
+	Kind       string
+	ExactTopic bool
+	NamedTopic bool
+	Text       string
+	Review     bool
+}
+
+func searchableLabels(g graph, rec p.Record) string {
+	if g.Labels == (Labels{}) && len(rec.Tags) == 0 {
+		return ""
+	}
+	return normalize(g.Topic + "\n" + g.Aka + "\n" + strings.Join(rec.Tags, "\n"))
 }
 
 func order(a, b rank) int {
+	if a.ExactTopic != b.ExactTopic {
+		if a.ExactTopic {
+			return -1
+		}
+		return 1
+	}
 	if a.Score != b.Score {
 		return cmp.Compare(b.Score, a.Score)
 	}
@@ -91,9 +112,23 @@ func (v *Vault) Recall(query string, limit int) (Search, error) {
 	if err := p.Text(query, 1024); err != nil {
 		return Search{}, err
 	}
-	terms := tokens(query, false)
-	if limit < 1 || limit > 16 || len(terms) == 0 || len(terms) > 32 {
+	exact := tokens(query, false)
+	if limit < 1 || limit > 16 || len(exact) == 0 || len(exact) > 32 {
 		return Search{}, p.ErrInvalid
+	}
+	phrase := normalize(strings.TrimSpace(query))
+	queryName := topicName(query)
+	question := strings.HasSuffix(phrase, "?")
+	if question {
+		focusTerms(exact)
+	}
+	exp := expand(phrase, exact)
+	terms := make(map[string]bool, len(exact)+len(exp.terms))
+	for word := range exact {
+		terms[word] = true
+	}
+	for word := range exp.terms {
+		terms[word] = false
 	}
 	var result Search
 	err := v.db.View(func(tx *s.Tx) error {
@@ -102,7 +137,7 @@ func (v *Vault) Recall(query string, limit int) (Search, error) {
 			return err
 		}
 		scores := make(map[string]rank)
-		for term := range terms {
+		for term, direct := range terms {
 			prefix := tx.Blind("term", term)
 			df, err := tx.Count("df" + prefix)
 			if err != nil {
@@ -128,10 +163,26 @@ func (v *Vault) Recall(query string, limit int) (Search, error) {
 				val := scores[post.ID]
 				val.ID = post.ID
 				val.Seq = ^s.Seq(key)
-				val.Score += weight * (8 + min(12, post.Weight))
+				strength := weight * (8 + min(12, post.Weight))
+				if direct {
+					val.Direct++
+				} else {
+					strength = strength / 2
+				}
+				val.Score += strength
 				scores[post.ID] = val
 				result.Postings++
 			}
+		}
+		// An exact topic lookup is independent of hot-word truncation.
+		head, ok, err := s.Get[topicHead](tx, "topics", tx.Blind("topic", queryName))
+		if err != nil {
+			return err
+		}
+		if ok {
+			r := scores[head.ID]
+			r.ID, r.Direct, r.ExactTopic = head.ID, len(exact), true
+			scores[head.ID] = r
 		}
 		ranks := make([]rank, 0, len(scores))
 		for _, r := range scores {
@@ -142,42 +193,86 @@ func (v *Vault) Recall(query string, limit int) (Search, error) {
 			ranks = ranks[:48]
 			result.Partial = true
 		}
-		seen := make(map[string]bool)
 		best := make([]rank, 0, len(ranks))
-		phrase := normalize(strings.TrimSpace(query))
+		index := make(map[string]int)
 		for _, r := range ranks {
-			// Retain matches against an old wording, but return its current correction.
-			for depth := 0; depth < 16; depth++ {
-				g, err := relation(tx, r.ID)
-				if err != nil {
-					return err
-				}
-				if g.ReplacedBy == "" {
-					if g.Forgotten {
-						r.ID = ""
-					}
-					break
-				}
-				r.ID = g.ReplacedBy
-				if depth == 15 {
-					result.Partial = true
-					r.ID = ""
-				}
-			}
-			if r.ID == "" || seen[r.ID] {
-				continue
-			}
-			seen[r.ID] = true
-			rec, err := record(tx, r.ID)
+			// A match on a historical record resolves to its current
+			// evidence. Only the best match contributes to each identity.
+			id, g, short, err := current(tx, r.ID)
 			if err != nil {
 				return err
 			}
-			if strings.Contains(normalize(rec.Text), phrase) {
-				r.Score += 32 * len(terms)
+			result.Partial = result.Partial || short
+			if id == "" {
+				continue
 			}
-			best = append(best, r)
+			rec, err := record(tx, id)
+			if err != nil {
+				return err
+			}
+			body := normalize(rec.Text)
+			labels := searchableLabels(g, rec)
+			if strings.Contains(body, phrase) || strings.Contains(labels, phrase) {
+				r.Score += 32 * len(exact)
+			}
+			if g.Topic != "" && hasPhrase(queryName, topicName(g.Topic)) {
+				// A complete subject beats scattered words such as
+				// “room” or “gate” shared by unrelated bookings.
+				if n := len(tokens(g.Topic, false)); n >= 2 {
+					r.NamedTopic = true
+					r.Score += 48 * n
+				}
+			}
+			if len(exp.groups) != 0 {
+				matches := exp.matches(body + "\n" + labels)
+				if r.Direct == 0 && matches == 0 {
+					// A bigram from an alternate phrase is insufficient.
+					// Check the full term in the matching historical note.
+					if id == r.ID {
+						continue
+					}
+					old, err := record(tx, r.ID)
+					if err != nil {
+						return err
+					}
+					history, err := relation(tx, r.ID)
+					if err != nil {
+						return err
+					}
+					if exp.matches(normalize(old.Text)+"\n"+searchableLabels(history, old)) == 0 {
+						continue
+					}
+				}
+				r.Score += matches * 36
+			}
+			r.ID, r.Seq, r.Conflict = id, g.Seq, len(g.Conflicts) > 0
+			if reviewable(tx, rec, g) {
+				r.Kind, r.Text = rec.Kind, body
+			}
+			if pos, ok := index[id]; ok {
+				if order(r, best[pos]) < 0 {
+					best[pos] = r
+				}
+			} else {
+				index[id] = len(best)
+				best = append(best, r)
+			}
 		}
 		slices.SortFunc(best, order)
+		// A multi-word question may share a single generic noun with
+		// many unrelated notes. Keep close alternatives and explicit
+		// conflicts. The separate change lookup still runs below.
+		if len(best) > 1 && (best[0].NamedTopic || question && best[0].Direct >= 3) {
+			first := best[0]
+			best = slices.DeleteFunc(best, func(r rank) bool {
+				weak := first.NamedTopic && !r.NamedTopic || r.Direct < first.Direct
+				return !r.Conflict && weak && r.Score*2 < first.Score
+			})
+		}
+		best, err = reviewChanges(tx, best, limit)
+		if err != nil {
+			return err
+		}
 		if len(best) > limit {
 			best = best[:limit]
 			result.Partial = true
@@ -187,6 +282,8 @@ func (v *Vault) Recall(query string, limit int) (Search, error) {
 			if err != nil {
 				return err
 			}
+			e.Review = r.Review
+			e.Older = r.Older
 			result.Hits = append(result.Hits, e)
 		}
 		return nil

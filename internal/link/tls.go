@@ -124,7 +124,18 @@ func (t *Transport) Exchange(ctx context.Context, card p.Card, req p.Request) (p
 func (t *Transport) call(parent context.Context, id, address string, req p.Request) (p.Response, error) {
 	ctx, cancel := context.WithTimeout(parent, 4*time.Second)
 	defer cancel()
-	raw, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
+	var dialer net.Dialer
+	if req.Op == "pair" {
+		if len(req.Card.Endpoints) != 1 {
+			return p.Response{}, p.ErrInvalid
+		}
+		ep, err := netip.ParseAddrPort(req.Card.Endpoints[0])
+		if err != nil || !t.scope.Allows(ep.Addr()) {
+			return p.Response{}, p.ErrAuth
+		}
+		dialer.LocalAddr = net.TCPAddrFromAddrPort(netip.AddrPortFrom(ep.Addr(), 0))
+	}
+	raw, err := dialer.DialContext(ctx, "tcp", address)
 	if err != nil {
 		return p.Response{}, p.ErrOffline
 	}
@@ -157,6 +168,52 @@ type Handler func(peer string, req p.Request) (p.Response, error)
 // Serve only accepts on a caller-provided listener. Slow connections occupy a
 // bounded slot until the same deadline that includes TLS and body reads.
 func (t *Transport) Serve(ctx context.Context, l net.Listener, handle Handler) error {
+	return t.serve(ctx, l, handle, nil)
+}
+
+// ServeInvite is used only by a running host invite command. A successful
+// transaction consumes the invitation even when writing the reply fails.
+// Wait for the reply before cancelling the listener and draining workers.
+func (t *Transport) ServeInvite(parent context.Context, l net.Listener, accept func(string, string, p.Card) error) error {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	var mu sync.Mutex
+	var used bool
+	handle := func(peer string, r p.Request) (p.Response, error) {
+		if r.Op != "pair" || r.Card.ID != peer {
+			return p.Response{}, p.ErrAuth
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if used || ctx.Err() != nil {
+			return p.Response{}, p.ErrAuth
+		}
+		if err := accept(peer, r.ID, *r.Card); err != nil {
+			return p.Response{}, err
+		}
+		used = true
+		return p.Response{Admitted: true}, nil
+	}
+	result := make(chan error, 1)
+	err := t.serve(ctx, l, handle, func(err error) {
+		if err != nil {
+			err = p.ErrOffline
+		}
+		result <- err
+		cancel()
+	})
+	select {
+	case outcome := <-result:
+		return outcome
+	default:
+		if err != nil {
+			return err
+		}
+		return p.ErrExpired
+	}
+}
+
+func (t *Transport) serve(ctx context.Context, l net.Listener, handle Handler, finish func(error)) error {
 	cfg := t.config("")
 	var workers sync.WaitGroup
 	defer workers.Wait()
@@ -224,7 +281,7 @@ func (t *Transport) Serve(ctx context.Context, l net.Listener, handle Handler) e
 			}
 			// A volunteer can advertise only the address it connected from.
 			// Never dial back in response to an inbound request.
-			if req.Op == "join" {
+			if req.Op == "join" || req.Op == "pair" {
 				if len(req.Card.Endpoints) != 1 {
 					return
 				}
@@ -237,7 +294,10 @@ func (t *Transport) Serve(ctx context.Context, l net.Listener, handle Handler) e
 			if err != nil {
 				reply = p.Response{Error: p.Code(err)}
 			}
-			_ = writeFrame(conn, reply)
+			writeErr := writeFrame(conn, reply)
+			if finish != nil && err == nil {
+				finish(writeErr)
+			}
 		})
 	}
 }

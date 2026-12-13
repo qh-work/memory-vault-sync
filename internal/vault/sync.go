@@ -2,6 +2,7 @@ package vault
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -97,7 +98,7 @@ func (v *Vault) poll(ctx context.Context, r *SyncReport, limit int, scheduled bo
 	failures := make([]error, len(keys))
 	var workers sync.WaitGroup
 	for i, key := range keys {
-		workers.Go(func() { failures[i] = v.pollRelay(ctx, key, &reports[i], scheduled) })
+		workers.Go(func() { failures[i] = v.pollRelay(ctx, key, &reports[i], scheduled, "") })
 	}
 	workers.Wait()
 	for i, result := range reports {
@@ -117,7 +118,8 @@ func (v *Vault) poll(ctx context.Context, r *SyncReport, limit int, scheduled bo
 	})
 }
 
-func (v *Vault) pollRelay(ctx context.Context, key string, r *SyncReport, scheduled bool) error {
+func (v *Vault) pollRelay(ctx context.Context, key string, r *SyncReport, scheduled bool, only string) error {
+	bucket, cursor := "poll", key
 	var target pollTarget
 	var relay contact
 	var allowed bool
@@ -126,6 +128,23 @@ func (v *Vault) pollRelay(ctx context.Context, key string, r *SyncReport, schedu
 		target, err = s.MustGet[pollTarget](tx, "poll", key)
 		if err != nil {
 			return err
+		}
+		if only != "" {
+			// Never advance another contact's cursor or backoff. The relay
+			// serves one shared mailbox, so leave unrelated mail unconfirmed.
+			bucket, cursor = "chatPoll", tx.Blind("chatPoll", target.Relay, only)
+			saved, ok, err := s.Get[pollTarget](tx, bucket, cursor)
+			if err != nil {
+				return err
+			}
+			if ok {
+				if saved.Relay != target.Relay {
+					return p.ErrCorrupt
+				}
+				target = saved
+			} else {
+				target = pollTarget{Relay: target.Relay}
+			}
 		}
 		if scheduled && target.Next > v.now().Unix() {
 			return nil
@@ -157,7 +176,7 @@ func (v *Vault) pollRelay(ctx context.Context, key string, r *SyncReport, schedu
 	}
 	previous := target
 	persist := func(idle bool) error {
-		if ctx.Err() != nil {
+		if only == "" && ctx.Err() != nil {
 			return nil
 		}
 		if scheduled && idle {
@@ -172,17 +191,35 @@ func (v *Vault) pollRelay(ctx context.Context, key string, r *SyncReport, schedu
 		if previous == target {
 			return nil
 		}
-		return v.db.Update(func(tx *s.Tx) error { return s.Put(tx, "poll", key, target) })
+		return v.db.Update(func(tx *s.Tx) error { return s.Put(tx, bucket, cursor, target) })
 	}
+	// While fetching and confirming, target marks only fully skipped pages.
+	// Retain that boundary on a short chat timeout. Never skip the page in
+	// progress. Back off scheduled checks only when no progress was made.
+	interrupted := func() error { return persist(target.After == previous.After) }
 	r.Mailboxes++
-	reply, err := v.exchange(ctx, relay.Card, p.Request{Op: "fetch", After: target.After, Through: target.Through})
-	if err != nil || !validPage(target, reply, v.ID()) {
-		r.Failures++
-		return persist(true)
+	var reply p.Response
+	for page := 1; ; page++ {
+		if ctx.Err() != nil {
+			return interrupted()
+		}
+		reply, err = v.exchange(ctx, relay.Card, p.Request{Op: "fetch", After: target.After, Through: target.Through})
+		if err != nil || !validPage(target, reply, v.ID()) {
+			r.Failures++
+			return interrupted()
+		}
+		if only == "" || page == 4 || reply.Through == 0 || slices.ContainsFunc(reply.Items, func(it p.Item) bool { return it.Packet.From == only }) {
+			break
+		}
+		// Skip up to three unrelated pages within the same bounded pass.
+		target.After, target.Through = reply.After, reply.Through
 	}
 	for _, item := range reply.Items {
 		if ctx.Err() != nil {
-			return nil
+			return interrupted()
+		}
+		if only != "" && item.Packet.From != only {
+			continue
 		}
 		rec, fresh, err := v.save(item.Packet, target.Relay)
 		if err != nil {
@@ -197,6 +234,9 @@ func (v *Vault) pollRelay(ctx context.Context, key string, r *SyncReport, schedu
 		if _, err := v.exchange(ctx, relay.Card, p.Request{Op: "confirm", Receipt: &rec}); err != nil {
 			r.Failures++
 		}
+	}
+	if ctx.Err() != nil {
+		return interrupted()
 	}
 	// Failed items remain unconfirmed. A fixed ceiling prevents new mail
 	// from postponing their next attempt indefinitely.

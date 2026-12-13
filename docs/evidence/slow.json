@@ -12,30 +12,30 @@
     "max_cards_per_router": 4,
     "published_copies": 200,
     "resolved": 40,
-    "total_lookup_rounds": 246,
-    "total_lookup_requests": 738,
-    "max_lookup_requests": 51,
-    "used_fallback": 1,
+    "total_lookup_rounds": 270,
+    "total_lookup_requests": 810,
+    "max_lookup_requests": 42,
+    "used_fallback": 2,
     "no_seed_response": 0
   },
   "scope": "single_host_synthetic",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "runtime": "go1.27.5/linux/amd64",
   "gomaxprocs": 4,
   "mode": "routed_tls",
   "agents": 80,
   "workers": 8,
-  "setup_seconds": 6.802,
-  "run_seconds": 13.232,
+  "setup_seconds": 6.749,
+  "run_seconds": 16.827,
   "expected": 40,
   "complete": 40,
   "failures": {},
-  "complete_per_second": 3.023,
+  "complete_per_second": 2.377,
   "latency": {
     "samples": 40,
-    "p50_ms": 1116.07,
-    "p95_ms": 3576.863,
-    "p99_ms": 8517.246
+    "p50_ms": 2773.72,
+    "p95_ms": 3678.545,
+    "p99_ms": 8118.096
   },
-  "database_file_bytes": 22609920
+  "database_file_bytes": 22478848
 }

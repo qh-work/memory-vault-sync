@@ -8,34 +8,41 @@
     "routers": 1000,
     "stopped_after_publication": 300,
     "routers_admitted_after_genesis": 999,
-    "max_learned_routes": 64,
+    "max_learned_routes": 65,
     "max_cards_per_router": 11,
     "published_copies": 2500,
-    "resolved": 500,
-    "total_lookup_rounds": 3722,
-    "total_lookup_requests": 11164,
-    "max_lookup_requests": 66,
-    "used_fallback": 30,
-    "no_seed_response": 0
+    "resolved": 499,
+    "total_lookup_rounds": 3769,
+    "total_lookup_requests": 11307,
+    "max_lookup_requests": 75,
+    "used_fallback": 43,
+    "no_seed_response": 0,
+    "unresolved_diagnostics": {
+      "no_live_copy": 1,
+      "live_copy_no_seed_response": 0,
+      "live_copy_missed_after_response": 0
+    }
   },
   "scope": "single_host_synthetic",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "runtime": "go1.27.5/linux/amd64",
   "gomaxprocs": 4,
   "mode": "routed_tls",
   "agents": 1000,
   "workers": 8,
-  "setup_seconds": 43.504,
-  "run_seconds": 6.675,
+  "setup_seconds": 57.241,
+  "run_seconds": 7.61,
   "expected": 500,
-  "complete": 500,
-  "failures": {},
-  "complete_per_second": 74.909,
+  "complete": 499,
+  "failures": {
+    "unresolved": 1
+  },
+  "complete_per_second": 65.574,
   "latency": {
-    "samples": 500,
-    "p50_ms": 99.861,
-    "p95_ms": 177.931,
-    "p99_ms": 227.558
+    "samples": 499,
+    "p50_ms": 112.21,
+    "p95_ms": 198.528,
+    "p99_ms": 249.944
   },
   "database_file_bytes": 137887744
 }

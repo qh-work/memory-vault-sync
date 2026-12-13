@@ -26,10 +26,21 @@ type contact struct {
 	Peer
 	Epoch   uint64
 	Revoked bool
+	Pair    *pairing `json:",omitempty"`
 }
 
 // A card is public contact data only. It never contains local permissions.
 func (v *Vault) Card(endpoints []string) (p.Card, error) {
+	return v.issueCard(endpoints, false)
+}
+
+// PairCard also advances a card at an unchanged address. An explicit renewal
+// must be distinguishable from replaying the previous signed card.
+func (v *Vault) PairCard(endpoints []string) (p.Card, error) {
+	return v.issueCard(endpoints, true)
+}
+
+func (v *Vault) issueCard(endpoints []string, force bool) (p.Card, error) {
 	var card p.Card
 	err := v.db.Update(func(tx *s.Tx) error {
 		prev, ok, err := s.Get[p.Card](tx, "local", "card")
@@ -37,7 +48,7 @@ func (v *Vault) Card(endpoints []string) (p.Card, error) {
 			return err
 		}
 		now := v.now()
-		if ok && prev.Router == v.openRouting && slices.Equal(prev.Endpoints, endpoints) && prev.Expires > now.Unix()+p.MaxCardTTL/2 {
+		if !force && ok && prev.Router == v.openRouting && slices.Equal(prev.Endpoints, endpoints) && prev.Expires > now.Unix()+p.MaxCardTTL/2 {
 			card = prev
 			return card.Verify(now.Unix())
 		}
@@ -110,9 +121,11 @@ func (v *Vault) Trust(expected string, peer Peer, restore bool) error {
 				return p.ErrAuth
 			}
 			epoch = old.Epoch
-			// Changes in consent invalidate already queued disclosures. An address
-			// refresh with identical permissions can resume the original ciphertext.
-			if old.Allow != a || old.Replicas != peer.Replicas || !slices.Equal(old.Via, peer.Via) || old.Revoked {
+			// A card refresh may resume old work only within the original
+			// path. Adding a direct address to a relay-only pair would
+			// otherwise expose a network address without changing Allow.
+			newPath := old.Pair != nil && !old.Pair.accepts(peer.Card)
+			if newPath || old.Allow != a || old.Replicas != peer.Replicas || !slices.Equal(old.Via, peer.Via) || old.Revoked {
 				epoch++
 			}
 			if err := removeRouterIndex(tx, v.ID(), old); err != nil {
@@ -120,6 +133,9 @@ func (v *Vault) Trust(expected string, peer Peer, restore bool) error {
 			}
 		}
 		c := contact{Peer: peer, Epoch: epoch}
+		if old.Epoch == epoch {
+			c.Pair = old.Pair
+		}
 		if err := s.Put(tx, "contacts", key, c); err != nil {
 			return err
 		}
@@ -164,19 +180,23 @@ func (v *Vault) Revoke(id string) error {
 			}
 			c.Card = saved
 		}
-		if c.Revoked {
-			return nil
-		}
-		if err := removeRouterIndex(tx, v.ID(), c); err != nil {
-			return err
-		}
-		if err := updateSubscriptions(tx, c, contact{}); err != nil {
-			return err
-		}
-		c.Revoked = true
-		c.Epoch++
-		return s.Put(tx, "contacts", key, c)
+		return revokeContact(tx, c)
 	})
+}
+
+func revokeContact(tx *s.Tx, c contact) error {
+	if c.Revoked {
+		return nil
+	}
+	if err := removeRouterIndex(tx, tx.LocalID(), c); err != nil {
+		return err
+	}
+	if err := updateSubscriptions(tx, c, contact{}); err != nil {
+		return err
+	}
+	c.Revoked = true
+	c.Epoch++
+	return s.Put(tx, "contacts", contactKey(tx, c.Card.ID), c)
 }
 
 func (v *Vault) Peer(id string) (Peer, error) {

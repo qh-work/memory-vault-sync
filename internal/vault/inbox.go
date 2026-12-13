@@ -17,6 +17,7 @@ type Delivery struct {
 type savedMessage struct {
 	Receipt p.Receipt
 	Seq     uint64
+	ChatSeq uint64 `json:",omitzero"`
 	Expires int64
 	Epoch   uint64
 	Bytes   int64
@@ -33,6 +34,15 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 		}
 		if !c.Allow.Receive {
 			return contact{}, p.ErrAuth
+		}
+		if c.Pair != nil {
+			if relay != c.Pair.Via {
+				return contact{}, p.ErrAuth
+			}
+			if err := c.checkPair(tx, now); err != nil {
+				return contact{}, err
+			}
+			return c, nil
 		}
 		if relay != "" {
 			via, err := active(tx, relay, now)
@@ -63,6 +73,9 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 		peer, err := check(tx)
 		if err != nil {
 			return err
+		}
+		if peer.Pair != nil && len(c.Records) != 0 {
+			return p.ErrAuth
 		}
 		if packet.Expires <= now {
 			return p.ErrExpired
@@ -104,7 +117,21 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 		if err := s.Put(tx, "inbox", s.Number(seq), message); err != nil {
 			return err
 		}
-		if err := s.Put(tx, "seen", key, savedMessage{receipt, seq, packet.Expires, peer.Epoch, charge}); err != nil {
+		saved := savedMessage{Receipt: receipt, Seq: seq, Expires: packet.Expires, Epoch: peer.Epoch, Bytes: charge}
+		if peer.Pair != nil {
+			if peer.Pair.Received >= p.MaxRevision {
+				return p.ErrCapacity
+			}
+			peer.Pair.Received++
+			saved.ChatSeq = peer.Pair.Received
+			if err := s.Put(tx, "contacts", contactKey(tx, packet.From), peer); err != nil {
+				return err
+			}
+			if err := s.Put(tx, "chatInbox", tx.Blind("chatInbox", packet.From)+s.Number(saved.ChatSeq), seq); err != nil {
+				return err
+			}
+		}
+		if err := s.Put(tx, "seen", key, saved); err != nil {
 			return err
 		}
 		fresh = true
@@ -132,6 +159,46 @@ func (v *Vault) Receive(after uint64, limit int) ([]Delivery, error) {
 		return nil
 	})
 	return out, err
+}
+
+// ReceiveFrom seeks within one paired sender's messages. Both the cursor and
+// the page bound are independent of traffic on every other conversation.
+func (v *Vault) ReceiveFrom(id string, after uint64, limit int) ([]Delivery, error) {
+	if !p.ValidID(id) || after > p.MaxRevision || limit < 1 || limit > p.MaxPage {
+		return nil, p.ErrInvalid
+	}
+	var out []Delivery
+	err := v.db.View(func(tx *s.Tx) error {
+		now := v.now().Unix()
+		c, err := active(tx, id, now)
+		if err != nil {
+			return err
+		}
+		if err := c.checkPair(tx, now); err != nil {
+			return err
+		}
+		prefix := tx.Blind("chatInbox", id)
+		for _, k := range tx.Keys("chatInbox", prefix, prefix+s.Number(after), limit) {
+			seq, err := s.MustGet[uint64](tx, "chatInbox", k)
+			if err != nil {
+				return err
+			}
+			d, err := s.MustGet[Delivery](tx, "inbox", s.Number(seq))
+			if err != nil {
+				return err
+			}
+			if len(k) != len(prefix)+8 || d.From != id || d.Seq != seq || len(d.Records) != 0 {
+				return p.ErrCorrupt
+			}
+			d.Seq = s.Seq(k)
+			out = append(out, d)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Accept is a separate local decision. Only the exact selected IDs with the
@@ -191,6 +258,12 @@ func (v *Vault) Consume(id string) error {
 		}
 		if err := tx.Delete("inbox", s.Number(m.Seq)); err != nil {
 			return err
+		}
+		if m.ChatSeq != 0 {
+			if err := tx.Delete("chatInbox", tx.Blind("chatInbox", m.Receipt.From)+s.Number(m.ChatSeq)); err != nil {
+				return err
+			}
+			m.ChatSeq = 0
 		}
 		if err := tx.Adjust("inbox", -1, 0); err != nil {
 			return err
