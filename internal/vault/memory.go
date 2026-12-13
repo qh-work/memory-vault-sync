@@ -24,11 +24,16 @@ type Note struct {
 }
 type graph struct {
 	Links
+	Labels
+	Root       string `json:"root,omitempty"`
 	Seq        uint64
 	Forgotten  bool
 	ReplacedBy string `json:"replaced_by,omitempty"`
 }
 type Evidence struct {
+	Older  bool     `json:"older,omitzero"`
+	Topic  string   `json:"topic,omitempty"`
+	Review bool     `json:"review,omitzero"`
 	Record p.Record `json:"record"`
 	Links
 	State      string `json:"state"`
@@ -79,6 +84,10 @@ func (v *Vault) Remember(n Note) (string, error) {
 }
 
 func admit(tx *s.Tx, r p.Record, l Links) error {
+	return admitLabeled(tx, r, l, Labels{}, "")
+}
+
+func admitLabeled(tx *s.Tx, r p.Record, l Links, labels Labels, root string) error {
 	key := memoryKey(tx, r.ID)
 	existing, ok, err := s.Get[p.Record](tx, "records", key)
 	if err != nil {
@@ -143,10 +152,18 @@ func admit(tx *s.Tx, r p.Record, l Links) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Put(tx, "graph", key, graph{Links: l, Seq: seq}); err != nil {
+	g := graph{Links: l, Seq: seq, Labels: labels, Root: root}
+	if err := s.Put(tx, "graph", key, g); err != nil {
 		return err
 	}
-	terms := recordTerms(r)
+	terms := recordTerms(r, labels)
+	if reviewable(tx, r, g) {
+		if hint := changeKey(tx, r, seq); hint != "" {
+			if err := s.Put(tx, "postings", hint, posting{r.ID, 1}); err != nil {
+				return err
+			}
+		}
+	}
 	if len(terms) > 1024 {
 		return p.ErrCapacity
 	}
@@ -174,23 +191,34 @@ func (v *Vault) evidence(tx *s.Tx, id string) (Evidence, error) {
 	if err != nil {
 		return Evidence{}, err
 	}
-	e := Evidence{Record: r, Local: r.Author == v.ID(), Links: g.Links, ReplacedBy: g.ReplacedBy, State: "current"}
+	e := Evidence{Topic: g.Topic, Record: r, Local: r.Author == v.ID(), Links: g.Links, ReplacedBy: g.ReplacedBy, State: "current"}
 	if g.ReplacedBy != "" {
 		e.State = "superseded"
 		return e, nil
 	}
-	for _, other := range g.Conflicts {
-		peer, err := relation(tx, other)
-		if err != nil {
-			return Evidence{}, err
-		}
-		if !peer.Forgotten && peer.ReplacedBy == "" {
-			e.State = "conflicted"
-			break
-		}
+	conflict, err := hasConflict(tx, g)
+	if err != nil {
+		return Evidence{}, err
+	}
+	if conflict {
+		e.State = "conflicted"
 	}
 	return e, nil
 }
+
+func hasConflict(tx *s.Tx, g graph) (bool, error) {
+	for _, other := range g.Conflicts {
+		peer, err := relation(tx, other)
+		if err != nil {
+			return false, err
+		}
+		if !peer.Forgotten && peer.ReplacedBy == "" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (v *Vault) Inspect(id string) (Evidence, error) {
 	var e Evidence
 	err := v.db.View(func(tx *s.Tx) error {

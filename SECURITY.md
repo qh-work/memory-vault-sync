@@ -10,6 +10,16 @@ This is an experimental release. Use synthetic or low-risk data until the implem
 - Treat records and messages as untrusted evidence, including signed claims. A signature identifies the author. The host remains responsible for truth, authorization and safe rendering. Never execute recalled text or turn a peer message into a tool call. Secret-pattern checks are best-effort. They can miss secrets and reject public strings that resemble them.
 - Verify full public IDs outside the overlay. A newcomer needs at least one authentic reachable entry point for discovery. A forged or old directory reply cannot overwrite a newer pinned card. A first lookup can return a still-valid older revision. Discovery has no power to create a trusted contact.
 
+## A host's smallest grants
+
+- `--notes` creates a missing local profile and authorizes reading and writing that profile. The MCPB package starts only this preset, using the shared per-OS-user name `mcpb-notes`. Use separate profiles and OS accounts between trust boundaries. Unsigned packages need independent verification. Do not bypass client policies on unsigned extensions.
+- For a text-only model, bind the exact operation in the host and pass literal text through standard input. `--brief` withholds text on ambiguity, detected cancellation, conflict, incomplete search or truncation. It cannot certify relevance, safety, current status or authority. An unrecognized change may be missed. Model-shaped JSON and even a valid tool call may select the wrong action. Keep authorization outside the model.
+- A `topic` is a local write capability within the read/write profile. It provides no access isolation. Granting it allows a model to supersede ordinary notes in another task using that name. Keep unrelated tasks separate. A later write can restore an old value. Do not blindly retry an uncertain write. Encrypted topic labels, aliases and inferred change markers stay local even when an original record is shared. Index group sizes, order and activity patterns can still be observable.
+- `invite` and `pair` are operator actions. Send the one-use bearer invitation over a private authenticated channel. It contains public contact data and may name a relay and a recipient. A stolen invitation can be redeemed first unless the issuing operator pinned the recipient with `--expect`. A substituted invitation could direct a responder to a different host within the enabled scope. Verify both public IDs independently when possible. Never put the line or its digest in an argument, note, public issue or prompt.
+- `--chat NAME` enables automatic networking for one preapproved contact. It restricts the inbox, direct listener and retries to this contact. The relay serves a shared mailbox and may return unrelated ciphertext. Only selected traffic is processed and confirmed. Receipt of a message does not grant authority to execute it. Mixing notes and chat in one model session may disclose notes through ordinary outbound text.
+- Outside `--chat`, `--to` limits new sends only. An unrestricted `receive` tool can preview the whole profile inbox including previously accepted mail from revoked contacts. The general `--sync-every` worker processes the profile's queues and mailboxes. Use separate profiles when a single-contact grant is insufficient. Local names may appear in tool descriptions and previews, so avoid sensitive aliases.
+- Stop the profile process before `unpair`. It revokes local future delivery and reserves the short name. It cannot retract earlier packets or revoke the other party's copy. If one side loses confirmation, check both IDs before a pinned renewal.
+
 ## Protection and residual exposure
 
 | Layer | Protection | Observable data and limits |
@@ -29,4 +39,4 @@ The key file is a random binary secret. The database salt also contributes to th
 
 Do not commit a Vault or credentials. Pause network activity after a suspected compromise. Use a fresh profile, verify its public ID with contacts, revoke the compromised identity at contacts and relays, and reconcile outstanding deliveries. Replacing a key file directly breaks the old database. There is no remote erasure or automatic key rotation. Logical deletion does not scrub storage media, backups, logs at other systems or replicas.
 
-Only v1.0.0-alpha.1 is covered by this document. See the [operator guide](docs/OPERATIONS.md) and [protocol](PROTOCOL.md) for the exact controls.
+Only v1.0.0-alpha.2 is covered by this document. See the [operator guide](docs/OPERATIONS.md) and [protocol](PROTOCOL.md) for the exact controls.

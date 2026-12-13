@@ -26,12 +26,16 @@ Run race and fuzz checks on a supported platform with a C compiler. The distribu
 
 ## Release
 
-Use an empty output directory outside the checkout or an ignored build directory. Full bundles require a clean source tree. ZIPs include allowlisted regular files, fixed entry timestamps and per-target binaries. Confirm the main branch checks and exact commit before publishing. Build with default Go architecture settings. The manifest records both file and binary digests. ZIP byte reproducibility also depends on Python and zlib.
+Run these commands from a trusted source checkout at the intended release commit. The native ZIP contains this guide. The build and verification scripts live in the source repository. Confirm the main branch checks and commit before publishing. Build with default Go architecture settings into an empty directory. A full release build requires a clean checkout.
 
 ```sh
 python3 scripts/package.py --platform linux-amd64 --out dist/check
 python3 scripts/package.py --release --out dist/release --expect-commit "$(git rev-parse HEAD)"
-python3 scripts/package.py --verify-only --out dist/release --expect-commit "$(git rev-parse HEAD)"
+python3 scripts/package.py --release --verify-only --out dist/release --expect-commit "$(git rev-parse HEAD)"
 ```
+
+For offline verification of a downloaded release, put exactly the six ZIPs, six MCPBs, `manifest.json` and `SHA256SUMS` in one folder. From the matching trusted source, run the last command with that folder as `--out`. Supplying the independently verified 40-character commit ID directly to `--expect-commit` avoids calling Git. Otherwise full verification uses the local Git HEAD. The verifier uses the Python standard library and runs no downloaded executable. Omit `--release` to check a development build with only the targets listed in its manifest.
+
+Full verification checks the source version, commit, names, file types, permissions, fixed timestamps, digests and bundled guides and examples against the source. Each MCPB uses the same executable as its matching ZIP and a deterministic MCPB 0.3 manifest. It starts only `mcp --profile mcpb-notes --notes` for local recall and writing. Neither format is signed. Matching checksums alone cannot authenticate the source. Rebuild independently and compare the per-platform `executable_sha256` values in `manifest.json`. Archive bytes also depend on Python and zlib versions.
 
 Treat the compact interface as a cost budget. New capabilities need concrete use cases. Measure tool-list and response size and provide an explicit host permission for each independent effect.

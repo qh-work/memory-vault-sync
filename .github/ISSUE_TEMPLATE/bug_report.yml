@@ -7,14 +7,14 @@ body:
   - type: markdown
     attributes:
       value: >-
-        Do not paste memory text, credentials, account IDs, local paths,
+        Do not paste memory text, invitations, credentials, account IDs, local paths,
         hostnames, diagnostics records, or private trust state. Use a private
         security advisory if the report cannot be safely anonymized.
   - type: input
     id: version
     attributes:
       label: Version
-      placeholder: v1.0.0-alpha.1 or exact commit
+      placeholder: v1.0.0-alpha.2 or exact commit
     validations:
       required: true
   - type: dropdown

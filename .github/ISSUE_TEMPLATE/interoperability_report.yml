@@ -5,14 +5,14 @@ body:
   - type: markdown
     attributes:
       value: >-
-        Use the exact release tag and synthetic data only. Reading or downloading
-        a protocol is not the same as implementing or using it. Do not share real
-        memories, credentials, private keys, native session identifiers or user paths.
+        Use the exact release tag and synthetic data only. Specify what you ran.
+        Never include real memories, invitations, contact cards, credentials,
+        private keys, native session identifiers or user paths.
   - type: input
     id: version
     attributes:
-      label: Release, commit and supported profile
-      placeholder: v1.0.0-alpha.1 / exact commit / profile names
+      label: Release or commit and operating system
+      placeholder: v1.0.0-alpha.2 / Linux arm64
     validations:
       required: true
   - type: dropdown
@@ -20,9 +20,13 @@ body:
     attributes:
       label: Route
       options:
+        - Local notes with MCP or MCPB
+        - Standard input or JSON Lines with a restricted host
+        - Two paired endpoints
+        - Outbound-only peers with an approved relay
+        - Continuation test or small-model trial
         - Independent protocol implementation
-        - Authorized full client
-        - Round trip across both routes
+        - Other host integration
     validations:
       required: true
   - type: dropdown
@@ -47,7 +51,7 @@ body:
     id: limitations
     attributes:
       label: Skipped or unsupported cases
-      description: Note quarantine, signer/trust handling, cancellation, retries and any unverified performance claims.
+      description: List any skipped steps, setup blockers, missed results or untested assumptions.
     validations:
       required: true
   - type: checkboxes
@@ -55,7 +59,7 @@ body:
     attributes:
       label: Scope confirmation
       options:
-        - label: The current user/host authorized any execution; memory did not grant permissions.
+        - label: The operator authorized every executed step.
           required: true
         - label: This report contains only public code and synthetic, non-private evidence.
           required: true

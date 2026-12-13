@@ -106,7 +106,8 @@ class Peer:
 
     def open(self, *options, mode="run"):
         self.close()
-        self.proc = subprocess.Popen([*self.cmd, mode, *self.paths, "--scope", "lan", *options],
+        scope = [] if "--chat" in options else ["--scope", "lan"]
+        self.proc = subprocess.Popen([*self.cmd, mode, *self.paths, *scope, *options],
                                      text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
     def call(self, op, **args):
@@ -135,6 +136,28 @@ class Peer:
         must(proc.returncode == 0, "endpoint exited abnormally")
 
 
+def pair_by_relay(a, b, relay):
+    """One operator invitation. No callback, model, second paste or inbound socket."""
+    a.close()
+    b.close()
+    policy = ["--scope", "lan", "--via", relay.id]
+    with subprocess.Popen([*a.cmd, "invite", *a.paths, "--as", "blue", "--expect", b.id, *policy],
+                          stdout=subprocess.PIPE, stdin=subprocess.DEVNULL) as issuer:
+        try:
+            must(select.select([issuer.stdout], [], [], 10)[0], "invitation timed out")
+            token = issuer.stdout.readline(2050)
+            must(token.startswith(b"mv1.") and token.endswith(b"\n"), "no invitation")
+            must(not run(a.ns, "ss", "-H", "-lnt"), "inviter opened a listener")
+            reply = subprocess.check_output([*b.cmd, "pair", *b.paths, "--as", "green",
+                                             "--expect", a.id, *policy], input=token, timeout=30)
+            must(json.loads(reply)["id"] == a.id, "wrong inviter")
+            must(issuer.wait(timeout=10) == 0 and json.loads(issuer.stdout.readline())["id"] == b.id,
+                 "invitation unconfirmed")
+        finally:
+            if issuer.poll() is None:
+                issuer.kill()
+
+
 def lab(binary, layers, parent_namespace):
     must(os.geteuid() == 0 and os.stat("/proc/self/ns/net").st_ino != parent_namespace,
          "refusing to run in the caller network")
@@ -158,24 +181,28 @@ def lab(binary, layers, parent_namespace):
             must(not peer.call("card")["endpoints"], "unexpected advertised endpoint")
             peer.call("trust", card=relay_card, expected=relay.id, allow={"relay": True})
         for sender, receiver in [(a, b), (b, a)]:
-            sender.call("trust", expected=receiver.id, card=receiver.call("card"),
-                        via=[relay.id], allow={"send": True, "receive": True})
             relay.call("lane", **{"from": sender.id, "to": receiver.id,
                                   "until": int(time.time()) + 172800, "items": 16, "bytes": 65536})
-        b.close()
-        a.open("--allow", "send", "--to", "blue=" + b.id, mode="agent")
+        pair_by_relay(a, b, relay)
+        a.open("--chat", "blue", mode="agent")
         text = "Synthetic NAT message"
         request = "gateway-outgoing"
-        must(a.raw({"send": text, "to": "blue", "request": request})["state"] == "queued",
-             "compact agent failed to queue")
+        must(a.raw({"send": text, "request": request})["state"] == "stored",
+             "named sender did not store offline mail")
+        must(not run(a.ns, "ss", "-H", "-lnt"), "chat sender unexpected listener")
         a.open("--admin", "--network")
         first = a.call("send", request=request, to=b.id, text=text)
         must(a.call("retry", id=first["id"])["state"] == "stored", "offline storage failed")
         a.close()
         relay.open("--admin", "--listen", relay_card["endpoints"][0])
-        must(relay.call("status")["relay_entries"] == 1, "relay lost durable packet")
+        # The short-lived sealed pairing reply has its own retained receipt.
+        must(relay.call("status")["relay_entries"] == 2, "relay lost durable packet")
+        b.open("--chat", "green", mode="agent")
+        preview = b.raw({"receive": True})["messages"]
+        must(preview == [{"from": "green", "text": text}], "wrong scoped mailbox")
+        must(not run(b.ns, "ss", "-H", "-lnt"), "chat recipient unexpected listener")
         b.open("--admin", "--network")
-        must(b.call("sync")["received"] == 1, "recipient did not receive")
+        must(b.call("sync")["received"] == 0, "duplicate recipient delivery")
         mail = b.call("receive")
         must(len(mail) == 1 and mail[0]["text"] == text, "message mismatch")
         answer = b.call("send", request="gateway-response", to=a.id, reply_to=mail[0]["id"],
@@ -197,6 +224,7 @@ def lab(binary, layers, parent_namespace):
         return {"scope": "isolated_linux_kernel_nat", "version": run([], binary, "version"),
                 "layers_per_endpoint": layers, "overlapping_private_subnets": True,
                 "agent_tcp_listeners": 0, "inbound_port_forwards": 0, "reachable_relays": 1,
+                "single_invitation": True, "scoped_chat": True,
                 "nat_rules_with_traffic": sum(len(side) for side in nat_counts),
                 "relay_restarts": 1, "outbound_only_agents": 2, "messages": 2,
                 "signed_receipts": 2, "duplicates": 0, "external_network_interfaces": 0}

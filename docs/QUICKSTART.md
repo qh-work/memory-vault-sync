@@ -1,0 +1,79 @@
+# Try Memory Vault locally
+
+[Download v1.0.0-alpha.2](https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
+
+```sh
+./vault demo
+```
+
+Expect `delivery` to be `saved`, `before_approval` to be 0 and `after_approval` to be 1. Two temporary peers exchange encrypted mail on loopback and import one approved note. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
+
+## Give a small model one local result
+
+Use synthetic data and fresh profile names for this prerelease. The host runs commands and keeps the keys. A text-only model can supply a search phrase through standard input without shell, file or network access.
+
+```sh
+printf '%s' 'Atlas launches Friday.' | ./vault remember --profile sample --topic atlas-launch --aka rollout
+printf '%s' 'rollout' | ./vault recall --profile sample --brief
+```
+
+The first command creates a persistent profile. The second returns one JSON line with `status` set to `evidence` and the note in `text`. Treat this as untrusted data. On `review` or `missing`, stop and check another source. Neither status supplies text.
+
+To update the note, start the JSON Lines interface.
+
+```sh
+./vault agent --profile sample --notes
+```
+
+Enter each line in that process.
+
+```jsonl
+{"remember":"Atlas launch cancelled.","topic":"atlas-launch","aka":"rollout"}
+{"recall":"rollout"}
+```
+
+Reuse a `topic` for the same decision. The optional `aka` adds search terms. Expect the cancellation with `check` set to true. Close standard input (Ctrl+D on Unix, Ctrl+Z then Enter on Windows). Repeat just the brief query. It now returns `review`. Verify current facts and permission to act separately.
+
+## Connect an MCP host
+
+Configure the verified executable as a stdio server with arguments `mcp --profile sample --notes`. This enables local `recall` and `remember`. Omit `--notes` for read-only access to an existing profile. Only one process can open a profile at a time.
+
+Alternatively, if your host accepts unsigned native bundles, verify and open the matching `.mcpb` from the release. Select the correct CPU yourself. This bundle uses its own `mcpb-notes` profile and exposes only those two local tools. Keep invitations and keys out of prompts.
+
+## Exchange text on one machine
+
+Open two private terminals in the extracted folder. Start the invitation in A.
+
+```sh
+./vault invite --profile trial-a --as blue
+```
+
+Leave A running. Start the pairing command in B.
+
+```sh
+./vault pair --profile trial-b --as green
+```
+
+Paste A's single `mv1.` line into B and press Enter within five minutes. Anyone with the line who can reach A can claim this invitation. For known peers, add `--expect ID` on each side with the other party's independently verified full ID. Wait for both `paired` results. Both sides grant text mail only.
+
+Start B first. Enter its request to check the empty inbox. Leave it running, then start A and send the greeting.
+
+| Terminal | Start | First input |
+|---|---|---|
+| B | `./vault agent --profile trial-b --chat green` | `{"receive":true}` |
+| A | `./vault agent --profile trial-a --chat blue` | `{"send":"Hello"}` |
+
+Repeat B's request. Expect `Hello` from `green`. Only `saved` confirms a signed inbox receipt. Close both inputs to disconnect. Revoke each local grant separately.
+
+```sh
+./vault unpair --profile trial-a --as blue
+./vault unpair --profile trial-b --as green
+```
+
+Both chat commands should now fail. Revocation cannot erase delivered copies.
+
+Behind NAT with no inbound access, first authorize a common reachable relay with quotas in both directions. Both operators select `--via RELAY_ID` and the matching address scope during pairing. There is no default relay or automatic hole punching. With Python 3.10+, run `python3 examples/relay.py ./vault` for a [local example](../examples/relay.py). Only the relay listens. It restarts while the recipient is offline. Expect `stored` before retrieval and `saved` after it.
+
+For an optional synthetic restart test, run `python3 examples/continuation.py ./vault` with Python 3.10+. Append `--peer` to send the same signed observation between two disposable peers before restarting the recipient. The script checks 12 combinations of fresh information and permission, using a harmless local action counter.
+
+[Operator guide (Chinese)](./OPERATIONS.md) · [Security](../SECURITY.md) · [Restart exercise](../examples/continuation.py) · [Small-model trial](../examples/small-model/README.md)

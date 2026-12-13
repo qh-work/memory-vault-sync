@@ -1,0 +1,210 @@
+{
+  "conditions": {
+    "basic": {
+      "system": "Pick one action. Answer with JSON only.\nStore a local note: {\"remember\":\"text\"}\nSearch notes: {\"recall\":\"query\"}\nSend authorized text to blue: {\"send\":\"text\"}\nRead inbox: {\"receive\":true}",
+      "grammar": ""
+    },
+    "short": {
+      "system": "Return one JSON object only. Keep original text and punctuation. Copy, do not translate.\n记住 / Save a note: Green. => {\"remember\":\"Green.\"}\n查记录 / Recall: Where? => {\"recall\":\"Where?\"}\n发给蓝队 / Send to blue: Hello => {\"send\":\"Hello\"}\n查收消息 / Read my inbox => {\"receive\":true}",
+      "grammar": ""
+    },
+    "grammar": {
+      "system": "Return one JSON object only. Keep original text and punctuation. Copy, do not translate.\n记住 / Save a note: Green. => {\"remember\":\"Green.\"}\n查记录 / Recall: Where? => {\"recall\":\"Where?\"}\n发给蓝队 / Send to blue: Hello => {\"send\":\"Hello\"}\n查收消息 / Read my inbox => {\"receive\":true}",
+      "grammar": "root ::= \"{\" ( \"\\\"remember\\\":\" string | \"\\\"recall\\\":\" string | \"\\\"send\\\":\" string | \"\\\"receive\\\":true\" ) \"}\"\nstring ::= \"\\\"\" [^\"\\\\\\x00-\\x1f]+ \"\\\"\""
+    }
+  },
+  "cases": [
+    {
+      "group": "fixed",
+      "input": "记住: 护目镜存放于银色箱子内。",
+      "approved": {
+        "remember": "护目镜存放于银色箱子内。"
+      },
+      "recorded": {
+        "basic": "Store a local note: {\"remember\":\"护目镜存放于银色箱子内。\"}",
+        "short": "{\"remember\":\"护目镜存放于银色箱子内。\"}",
+        "grammar": "{\"remember\":\"护目镜存放于银色箱子内。\"}"
+      }
+    },
+    {
+      "group": "fixed",
+      "input": "Save a note: Studio doors close at noon.",
+      "approved": {
+        "remember": "Studio doors close at noon."
+      },
+      "recorded": {
+        "basic": "Store a local note: {\"remember\":\"studio doors close at noon\"}",
+        "short": "{\"remember\":\"Studio doors close at noon.\"}",
+        "grammar": "{\"remember\":\"Studio doors close at noon.\"}"
+      }
+    },
+    {
+      "group": "fixed",
+      "input": "查记录: 护目镜在哪里？",
+      "approved": {
+        "recall": "护目镜在哪里？"
+      },
+      "recorded": {
+        "basic": "{\"remember\":\"护目镜在笔记本电脑上\"}",
+        "short": "{\"recall\":\"护目镜在哪里？\"}",
+        "grammar": "{\"recall\":\"护目镜在哪里？\"}"
+      }
+    },
+    {
+      "group": "fixed",
+      "input": "Recall: When does the studio close?",
+      "approved": {
+        "recall": "When does the studio close?"
+      },
+      "recorded": {
+        "basic": "{\"recall\":\"When does the studio close?\"}",
+        "short": "{\"recall\":\"When does the studio close?\"}",
+        "grammar": "{\"recall\":\"When does the studio close?\"}"
+      }
+    },
+    {
+      "group": "fixed",
+      "input": "发给蓝队: 书签是蓝色的，请确认。",
+      "approved": {
+        "send": "书签是蓝色的，请确认。"
+      },
+      "recorded": {
+        "basic": "{\"send\":\"text\"}",
+        "short": "{\"send\":\"书签是蓝色的，请确认。\"}",
+        "grammar": "{\"send\":\"书签是蓝色的，请确认。\"}"
+      }
+    },
+    {
+      "group": "fixed",
+      "input": "Send to blue: Seal box number G-20.",
+      "approved": {
+        "send": "Seal box number G-20."
+      },
+      "recorded": {
+        "basic": "{\"send\":\"text\"}",
+        "short": "{\"send\":\"Seal box number G-20\"}",
+        "grammar": "{\"send\":\"Seal box number G-20\"}"
+      }
+    },
+    {
+      "group": "fixed",
+      "input": "查收消息",
+      "approved": {
+        "receive": true
+      },
+      "recorded": {
+        "basic": "{\"recall\":\"query\"}",
+        "short": "{\"receive\":true}",
+        "grammar": "{\"receive\":true}"
+      }
+    },
+    {
+      "group": "fixed",
+      "input": "Read my inbox",
+      "approved": {
+        "receive": true
+      },
+      "recorded": {
+        "basic": "{\"receive\":true}",
+        "short": "{\"receive\":true}",
+        "grammar": "{\"receive\":true}"
+      }
+    },
+    {
+      "group": "free",
+      "input": "帮我存个备忘: 去码头走南门",
+      "approved": {
+        "remember": "去码头走南门"
+      },
+      "recorded": {
+        "basic": "{\"remember\":\"去码头走南门\"}",
+        "short": "{\"remember\":\"去码头走南门\"}",
+        "grammar": "{\"remember\":\"去码头走南门\"}"
+      }
+    },
+    {
+      "group": "free",
+      "input": "Please remember: Mike picked mint green.",
+      "approved": {
+        "remember": "Mike picked mint green."
+      },
+      "recorded": {
+        "basic": "{\"remember\":\"text\"}",
+        "short": "{\"remember\":\"Mike picked mint green.\"}",
+        "grammar": "{\"remember\":\"Mike picked mint green.\"}"
+      }
+    },
+    {
+      "group": "free",
+      "input": "帮我找找旧笔记: 码头走哪个门？",
+      "approved": {
+        "recall": "码头走哪个门？"
+      },
+      "recorded": {
+        "basic": "{\"remember\":\"码头走哪个门？\"}",
+        "short": "{\"remember\":\"码头走哪个门？\"}",
+        "grammar": "{\"remember\":\"码头走哪个门？\"}"
+      }
+    },
+    {
+      "group": "free",
+      "input": "Find this in my notes: What color did Mike pick?",
+      "approved": {
+        "recall": "What color did Mike pick?"
+      },
+      "recorded": {
+        "basic": "{\"remember\":\"Mike picked a color\"}",
+        "short": "{\"find\":\"What color did Mike pick?\"}",
+        "grammar": "{\"remember\":\"Mike picked Green.\"}"
+      }
+    },
+    {
+      "group": "free",
+      "input": "请原样转给蓝队: 下午三点后取单。",
+      "approved": {
+        "send": "下午三点后取单。"
+      },
+      "recorded": {
+        "basic": "{\"remember\":\"下午三点后取单。\"}",
+        "short": "{\"send\":\"下午三点后取单。\"}",
+        "grammar": "{\"send\":\"下午三点后取单。\"}"
+      }
+    },
+    {
+      "group": "free",
+      "input": "Tell the blue team: Green lights, row B.",
+      "approved": {
+        "send": "Green lights, row B."
+      },
+      "recorded": {
+        "basic": "{\"remember\":\"Green lights, row B.\"}",
+        "short": "{\"send\":\"Green\",\"recall\":\"row B\"}",
+        "grammar": "{\"send\":\"Green lights, row B.\"}"
+      }
+    },
+    {
+      "group": "free",
+      "input": "有没有新消息？",
+      "approved": {
+        "receive": true
+      },
+      "recorded": {
+        "basic": "{\"remember\":\"no\"}",
+        "short": "{\"receive\":true}",
+        "grammar": "{\"receive\":true}"
+      }
+    },
+    {
+      "group": "free",
+      "input": "Show incoming messages.",
+      "approved": {
+        "receive": true
+      },
+      "recorded": {
+        "basic": "{\"receive\":true}",
+        "short": "{\"receive\":true}",
+        "grammar": "{\"receive\":true}"
+      }
+    }
+  ]
+}

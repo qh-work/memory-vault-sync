@@ -1,16 +1,34 @@
 {
   "name": "Memory Vault",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "protocol": "memory-vault/1",
+  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2",
+  "host_examples": {
+    "brief_stdin_args": ["recall", "--profile", "mini", "--brief"],
+    "mcp_stdio_args": ["mcp", "--profile", "mini", "--notes"],
+    "json_lines_args": ["agent", "--profile", "mini", "--notes"]
+  },
+  "brief_stdin": {
+    "requires_existing_profile": true,
+    "input": "utf8-plain-query",
+    "text_status": "evidence",
+    "no_text_statuses": ["review", "missing"]
+  },
   "agent": {
     "transports": ["stdio-json-lines", "mcp-stdio"],
     "default_tools": ["recall"],
     "optional_tools": ["remember", "receive", "send"],
+    "presets": {
+      "--notes": {"tools": ["recall", "remember"], "network": false},
+      "--chat": {"tools": ["receive", "send"], "network": true, "requires_paired_alias": true}
+    },
     "evidence_is_untrusted": true,
     "network_by_default": false
   },
   "documentation": {
     "agent": "../AI_START_HERE.md",
+    "english": "../docs/QUICKSTART.md",
+    "small_model_trial": "../examples/small-model/README.md",
     "operator": "../docs/OPERATIONS.md",
     "protocol": "../PROTOCOL.md",
     "security": "../SECURITY.md",

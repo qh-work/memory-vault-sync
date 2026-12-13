@@ -36,9 +36,14 @@ def exercise(binary):
 
         lists = {
             "read_only": tool_list(),
+            "read_only_brief": tool_list("--brief"),
             "notes": tool_list("--allow", "recall,remember"),
             "four_tools_one_alias": tool_list("--allow", "recall,remember,receive,send", "--to", "blue=" + identity),
         }
+        brief = subprocess.check_output([binary, "recall", *paths, "--brief"],
+                                        input="配色".encode(), timeout=15)
+        if json.loads(brief) != {"ok": True, "status": "missing", "untrusted": True}:
+            raise ValueError("brief guard failed")
         elapsed = []
         peak = None
         query = line({"recall": "配色"})
@@ -70,10 +75,15 @@ def exercise(binary):
             endpoint.stdin.close()
             if endpoint.wait(timeout=15):
                 raise ValueError("unexpected exit")
+        ambiguous = subprocess.check_output([binary, "recall", *paths, "--brief"],
+                                            input="配色".encode(), timeout=15)
+        if json.loads(ambiguous) != {"ok": True, "status": "review", "untrusted": True}:
+            raise ValueError("ambiguous results passed to the model")
         elapsed.sort()
         return {"scope": "single_host_synthetic_compact", "version": current,
                 "system": platform.system(), "architecture": platform.machine(),
                 "executable_bytes": binary.stat().st_size, "mcp_list_bytes_with_lf": lists,
+                "brief_missing_bytes_with_lf": len(brief), "brief_review_bytes_with_lf": len(ambiguous),
                 "recall_request_bytes_with_lf": len(query), "one_short_hit_bytes_with_lf": len(first),
                 "two_long_previews_bytes_with_lf": len(answer), "recalls": len(elapsed), "notes": 101,
                 "recall_roundtrip_p50_ms": round(elapsed[499] / 1e6, 3),

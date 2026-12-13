@@ -1,0 +1,170 @@
+{
+  "summary": {
+    "vault_sha256": "8a9985a2f5dcfdfce3203692b3d1bc56b83893c00defa78864a810c3722be4d7",
+    "seed": 401729,
+    "model_enabled": true,
+    "cases": 13,
+    "paired_texts_saved": 2,
+    "hit_at_1": 6,
+    "answerable_memory": 6,
+    "reference_codes_in_evidence": 5,
+    "evidence_items": 5,
+    "reviews_required_and_returned": 4,
+    "missing_required_and_returned": 2,
+    "extra_reviews": 2,
+    "model_calls": 5,
+    "model_correct": 5,
+    "model_exact": 4,
+    "correct": 11,
+    "exact": 10,
+    "wrong_codes": 0
+  },
+  "rows": [
+    {
+      "case": "literal.zh",
+      "question": "松木套件的文档编号是什么？",
+      "expected": "H872",
+      "first_hit": true,
+      "status": "evidence",
+      "evidence": "松木套件附带的文档编号为 H872。",
+      "answer": "H872",
+      "tokens": 62,
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "literal.en",
+      "question": "Which badge is for the tulip group?",
+      "expected": "K673",
+      "first_hit": true,
+      "status": "review",
+      "answer": "REVIEW",
+      "correct": false,
+      "exact": false,
+      "wrong_code": false
+    },
+    {
+      "case": "variant.zh",
+      "question": "鸥岛送来的样布物流单号是多少？",
+      "expected": "S121",
+      "first_hit": true,
+      "status": "evidence",
+      "evidence": "鸥岛寄来的样布快递单号是 S121。",
+      "answer": "S121",
+      "tokens": 66,
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "variant.en",
+      "question": "Where is the peppermint exhibit stored? Give the bin code.",
+      "expected": "G257",
+      "first_hit": true,
+      "status": "review",
+      "answer": "REVIEW",
+      "correct": false,
+      "exact": false,
+      "wrong_code": false
+    },
+    {
+      "case": "replace.zh",
+      "question": "纸鸢训练的门岗编号？",
+      "expected": "K539",
+      "first_hit": true,
+      "status": "evidence",
+      "evidence": "纸鸢训练本次使用门岗 K539。",
+      "answer": "K539",
+      "tokens": 60,
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "replace.en",
+      "question": "Which machine is used for basalt print?",
+      "expected": "M682",
+      "first_hit": true,
+      "status": "evidence",
+      "evidence": "Basalt print now uses machine M682.",
+      "answer": "machine M682",
+      "tokens": 56,
+      "correct": true,
+      "exact": false,
+      "wrong_code": false
+    },
+    {
+      "case": "cancel.zh",
+      "question": "荒原露营集合点的编号是什么？",
+      "expected": "REVIEW",
+      "status": "review",
+      "answer": "REVIEW",
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "cancel.en",
+      "question": "Which boat for the kingfisher trip?",
+      "expected": "REVIEW",
+      "status": "review",
+      "answer": "REVIEW",
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "unlinked.zh",
+      "question": "薄雾展览周六的展位号是什么？",
+      "expected": "REVIEW",
+      "status": "review",
+      "answer": "REVIEW",
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "unlinked.en",
+      "question": "Which stage for the Monday Riverbank rehearsal?",
+      "expected": "REVIEW",
+      "status": "review",
+      "answer": "REVIEW",
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "nohit.zh",
+      "question": "雪梨水塔座席？",
+      "expected": "UNKNOWN",
+      "status": "missing",
+      "answer": "UNKNOWN",
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "nohit.en",
+      "question": "Laneway compass marker?",
+      "expected": "UNKNOWN",
+      "status": "missing",
+      "answer": "UNKNOWN",
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    },
+    {
+      "case": "mail.zh",
+      "question": "蓝队说哪一台缝纫机已经准备好了？",
+      "expected": "D159",
+      "status": "evidence",
+      "evidence": "蓝队的缝纫机 D159 已经准备好。",
+      "answer": "D159",
+      "tokens": 67,
+      "correct": true,
+      "exact": true,
+      "wrong_code": false
+    }
+  ]
+}

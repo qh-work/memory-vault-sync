@@ -20,6 +20,7 @@ type Server struct {
 	Admin     bool
 	Send      bool
 	Online    bool
+	Brief     bool
 }
 
 type Request struct {

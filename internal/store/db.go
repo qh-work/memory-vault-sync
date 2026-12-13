@@ -129,6 +129,8 @@ func (d *DB) Update(fn func(*Tx) error) error {
 	return d.db.Update(func(tx *bolt.Tx) error { return fn(&Tx{tx, d}) })
 }
 
+func (t *Tx) LocalID() string { return t.d.identity.ID }
+
 // Blind is an unambiguous keyed lookup. Bucket names and ordering keys are
 // structural metadata. No search term, contact ID or message body is a raw key.
 func (t *Tx) Blind(parts ...string) string {

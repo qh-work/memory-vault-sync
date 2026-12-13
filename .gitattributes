@@ -23,6 +23,7 @@
 *.xlsx -text
 *.pptx -text
 *.zip -text
+*.mcpb -text
 *.go text eol=lf
 *.mod text eol=lf
 *.sum text eol=lf

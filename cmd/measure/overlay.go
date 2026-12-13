@@ -7,8 +7,12 @@ import (
 	"time"
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
+	s "github.com/qh-work/memory-vault-sync/internal/store"
 	v "github.com/qh-work/memory-vault-sync/internal/vault"
 )
+
+// Injected silence outlasts a lookup probe. The ordinary lag is capped at 1s.
+const silentDelay = 3 * time.Second
 
 type routeStats struct {
 	LatencyMS  float64 `json:"lookup_delay_ms"`
@@ -28,6 +32,68 @@ type routeStats struct {
 	MaxCalls   int     `json:"max_lookup_requests"`
 	Fallbacks  int     `json:"used_fallback"`
 	NoLiveSeed int     `json:"no_seed_response"`
+
+	Misses *missStats `json:"unresolved_diagnostics,omitempty"`
+}
+
+// These counts partition unresolved lookups. The existing no_seed_response
+// metric remains independent and can include targets without live copies.
+type missStats struct {
+	NoCopy     int `json:"no_live_copy"`
+	NoReply    int `json:"live_copy_no_seed_response"`
+	SearchMiss int `json:"live_copy_missed_after_response"`
+	Unknown    int `json:"inconclusive,omitempty"`
+}
+
+type lookupMiss struct {
+	want      *p.Card
+	responded bool
+}
+
+// Only the fixture inspects its own databases, after timing has stopped.
+// No RPC, route hint, retry or authorization is issued. A surviving copy
+// does not prove the bounded search could reach its holder.
+func diagnoseMisses(routers []*endpoint, misses []lookupMiss) *missStats {
+	if len(misses) == 0 {
+		return nil
+	}
+	now := time.Now().Unix()
+	stats := &missStats{}
+	for _, m := range misses {
+		live, unreadable := false, false
+		for _, r := range routers {
+			// Both fault modes retain their archives. Neither can answer.
+			select {
+			case <-r.done:
+				continue
+			default:
+			}
+			if time.Duration(r.lookupDelay.Load()) == silentDelay {
+				continue
+			}
+			err := r.db.View(func(tx *s.Tx) error {
+				c, ok, err := s.Get[p.Card](tx, "directory", tx.Blind("directory", m.want.ID))
+				live = ok && c.ID == m.want.ID && bytes.Equal(c.Signature, m.want.Signature) && c.Verify(now) == nil
+				return err
+			})
+			if err != nil {
+				unreadable = true
+			} else if live {
+				break
+			}
+		}
+		switch {
+		case !live && unreadable:
+			stats.Unknown++
+		case !live:
+			stats.NoCopy++
+		case !m.responded:
+			stats.NoReply++
+		default:
+			stats.SearchMiss++
+		}
+	}
+	return stats
 }
 
 func parallel(n, workers int, fn func(int) error) error {
@@ -156,7 +222,7 @@ func (e *experiment) overlay(out *report, count, drop, entrances, copies, spread
 	}
 	for _, i := range rng.Perm(count)[:count*drop/100] {
 		if silent {
-			routers[i].lookupDelay.Store(int64(3 * time.Second))
+			routers[i].lookupDelay.Store(int64(silentDelay))
 			r.Silent++
 			continue
 		}
@@ -167,6 +233,7 @@ func (e *experiment) overlay(out *report, count, drop, entrances, copies, spread
 	out.Setup = round(time.Since(started).Seconds())
 	out.Expected = len(pairs)
 	var times []time.Duration
+	var misses []lookupMiss
 	start := time.Now()
 	err := parallel(len(pairs), out.Workers, func(i int) error {
 		began := time.Now()
@@ -187,6 +254,7 @@ func (e *experiment) overlay(out *report, count, drop, entrances, copies, spread
 		}
 		if answer.Found == nil || !bytes.Equal(q.b.card.Signature, answer.Found.Signature) {
 			out.Failed["unresolved"]++
+			misses = append(misses, lookupMiss{&q.b.card, answer.Responded > 0})
 			mu.Unlock()
 			return nil
 		}
@@ -215,7 +283,8 @@ func (e *experiment) overlay(out *report, count, drop, entrances, copies, spread
 	out.Rate = round(float64(out.Complete) / elapsed)
 	out.Latency = latency(times)
 	if e.errors.Load() > 0 {
-		return p.ErrOffline
+		err = p.ErrOffline
 	}
+	r.Misses = diagnoseMisses(routers, misses)
 	return err
 }
