@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import re
 import stat
 import subprocess
@@ -18,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS = tuple(f"{os_name}-{arch}" for os_name in ("linux", "darwin", "windows")
                   for arch in ("amd64", "arm64"))
 FILES = (
-    "README.md", "PROTOCOL.md", "SECURITY.md", "AI_START_HERE.md", "CHANGELOG.md",
+    "README.md", "PROTOCOL.md", "SECURITY.md", "AI_START_HERE.md", "CHANGELOG.md", "CONTRIBUTING.md",
     "LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt", "docs/SCALING.md", "docs/OPERATIONS.md",
     "docs/capacity.html", "clients/python/vault.py", "clients/node/vault.mjs",
     "clients/node/vault.d.mts", "examples/exchange.py", "examples/overlay.py",
@@ -79,6 +80,16 @@ def build(out: Path, target: str, tag: str) -> dict:
             "sha256": digest(path.read_bytes()), "executable_sha256": digest(payload)}
 
 
+def check_guide(archive: zipfile.ZipFile, name: str) -> None:
+    content = archive.read(name).decode("utf-8")
+    for link in re.findall(r"\]\(([^)]+)\)", content):
+        if link.startswith(("https://", "http://", "#", "mailto:")):
+            continue
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(name), link.split("#")[0]))
+        if path not in archive.namelist():
+            raise ValueError(f"missing offline guide target {path}")
+
+
 def verify(out: Path, expected_commit: str | None = None) -> None:
     manifest = (out / "manifest.json").read_bytes()
     meta = json.loads(manifest)
@@ -105,6 +116,9 @@ def verify(out: Path, expected_commit: str | None = None) -> None:
             expected = [f"{base}/{name}" for name in (binary, *FILES)]
             if archive.namelist() != expected or archive.testzip() is not None:
                 raise ValueError("unexpected archive contents")
+            for name in expected:
+                if name.endswith(".md"):
+                    check_guide(archive, name)
             if digest(archive.read(expected[0])) != bundle["executable_sha256"]:
                 raise ValueError("executable mismatch")
             if archive.getinfo(expected[0]).external_attr >> 16 != (stat.S_IFREG | 0o755):
