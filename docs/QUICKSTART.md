@@ -75,7 +75,27 @@ codex mcp add memory-vault -- "/absolute/path/to/vault" mcp --session
 codex mcp get memory-vault
 ```
 
-**VS Code.** Use **MCP: Open User Configuration** for the [editor-managed mcp.json](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). Merge this entry under `servers`. Keep other entries. Windows paths can use forward slashes such as `C:/Tools/Memory Vault/vault.exe`.
+**Copilot in VS Code.** Add this entry to the [Copilot user configuration](https://code.visualstudio.com/docs/agents/reference/mcp-configuration#portable-configuration) on the machine running Copilot. Use `$COPILOT_HOME/mcp-config.json` (default `~/.copilot/mcp-config.json`). Keep other entries. Windows paths can use forward slashes such as `C:/Tools/Memory Vault/vault.exe`.
+
+```json
+{
+  "mcpServers": {
+    "memoryVault": {
+      "type": "stdio",
+      "command": "/absolute/path/to/vault",
+      "args": ["mcp", "--session"],
+      "tools": ["recall", "remember"]
+    }
+  }
+}
+```
+
+If you already use Copilot CLI in that home, `copilot mcp get memoryVault` checks the registration. Check the live tools separately.
+
+<details>
+<summary>Using the older VS Code Local agent?</summary>
+
+Use **MCP: Open User Configuration** for the editor-managed `mcp.json`. Merge this entry under `servers`. Choose only one configuration. Copilot can receive eligible forwarded entries but does not read this file directly.
 
 ```json
 {
@@ -89,11 +109,13 @@ codex mcp get memory-vault
 }
 ```
 
+</details>
+
 **Try a correction.** Start a fresh client. Check that this server offers only `recall` and `remember`. Ask your agent to save “Atlas B12” under topic `atlas`, then “Atlas C14” under the same topic. Check both calls for `saved:true`. Ask it to recall “Atlas” and inspect the tool result. Expect only C14. After restarting the server, the same tool query should have no hits. A new chat alone may keep the process alive.
 
-Remove the trial with `codex mcp remove memory-vault` or by deleting just the new VS Code entry.
+Remove the trial with `codex mcp remove memory-vault` or by deleting just the new entry from the file you edited.
 
-**Keep a correction across clients.** With permission to save notes, use `mcp --profile sample --notes` instead of `mcp --session` with an unused profile name. Repeat both writes. Stop the first server. Give the second client `mcp --profile sample` in the same system home. Confirm only `recall` is available and check for C14 alone. Removing a registration leaves persistent notes on disk.
+**Keep a correction across clients.** With permission to save notes, use `mcp --profile sample --notes` instead of `mcp --session` with an unused profile name. Repeat both writes. Stop the first server. Give the second client `mcp --profile sample` in the same system home. For Copilot also set `"tools": ["recall"]`. Confirm only `recall` is available and check for C14 alone. Removing a registration leaves persistent notes on disk.
 
 ### Memory Vault Notes
 

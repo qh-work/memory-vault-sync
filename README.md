@@ -75,7 +75,7 @@ printf '%s' '春季展览' | ./vault recall --profile mini --brief
 
 ## 让模型自己查
 
-下例用于支持 `mcpServers` 的客户端，允许持久读写。VS Code 编辑器的 `mcp.json` 使用 [`servers`](docs/QUICKSTART.md#codex-and-vs-code)。把新条目合入现有配置，保留其他服务。
+下例用于支持 `mcpServers` 的客户端，允许持久读写。只想试一下时，请用 [Codex 或 VS Code 的临时配置](docs/QUICKSTART.md#codex-and-vs-code)。新版 Copilot 和旧版 VS Code Local 读取不同的文件。只加一个新条目，保留其他服务。
 
 ```json
 {
