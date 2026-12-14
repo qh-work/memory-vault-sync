@@ -13,7 +13,8 @@ const transport = new StdioMCPTransport({
   env: { HOME: home, TMPDIR: home, USERPROFILE: home, GOMAXPROCS: "2" },
   cwd: home, stderr: "inherit", shell: false,
 });
-const client = await createMCPClient({ transport });
+// A reply reference links the message to a question. It cannot deduplicate retries.
+const client = await createMCPClient({ transport, maxRetries: 0 });
 const events = createInterface({ input: process.stdin });
 const lines = events[Symbol.asyncIterator]();
 

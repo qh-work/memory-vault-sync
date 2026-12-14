@@ -1,6 +1,8 @@
 """Exercise mail authority across real, disposable CLI processes."""
 
 import json
+import subprocess
+import sys
 import time
 import unittest
 
@@ -11,6 +13,14 @@ def call(proc, **request):
     proc.stdin.write(pairing.lines(request))
     proc.stdin.flush()
     return json.loads(proc.stdout.readline(1025))
+
+
+class RecoveryExample(unittest.TestCase):
+    def test_retry_after_lost_result(self):
+        command = [sys.executable, "-B", "-Werror", pairing.ROOT / "examples/retry.py", pairing.BIN]
+        observed = json.loads(subprocess.check_output(command, timeout=80))
+        self.assertEqual(observed, {"after_retry": 1, "changed_input": "conflict",
+                                    "after_new_request": 2, "retry_state": "saved"})
 
 
 class Work(unittest.TestCase):

@@ -10,11 +10,19 @@ Run `./vault demo --answer` using just the binary. A signed upper bound of 12 ru
 
 Run `python3 -B examples/answer.py ./vault` to check two reports with the same total. The [host](answer.py) reuses [the loopback helper](agreement.py). It checks one correct reply, one bound to a different question, and one signed for the correct question with stale data inside. Expect `["matches","wrong_request","wrong_run"]`. The third case needs your own application check. See [signed answers](../docs/WORK.md#verify-a-signed-answer).
 
+## Let another client take over offline
+
+The [two-client handoff](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts#hand-off-a-revised-decision-offline) changes a meeting room, closes the writer, then opens the same test profile in another MCP client. The reader sees only the new room. A read-only client can do this too. An empty system home returns no entries.
+
 ## Match two replies across hosts
 
 Run `python3 -B examples/portable.py ./vault` with Node 24 on PATH. The [Python buyer](portable.py) sends a plain order and two typed questions. The [Node stock host](portable.mjs) checks a fixed local policy and responds in reverse order. Expect `"4":"Yes"` and `"8":"No"`. The plain order is ignored. Both hosts use the native transport over loopback. Only the trusted host chooses the approved questions. Neither free text nor the sender's intent can grant access.
 
 The optional [OpenAI Agents SDK and Vercel AI SDK example](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts) uses two real MCP clients and multilingual input. Its SDK dependencies stay in the source example. Neither the native product nor the standard-library exercises above require those packages.
+
+## Recover a lost send result
+
+Can a restart accidentally deliver the same request twice? The [source-only retry example](https://github.com/qh-work/memory-vault-sync/blob/main/examples/retry.py) discards the first response and reopens the same profile. It needs Python 3.10+, a verified binary and loopback. See [how to keep a stable event key](../docs/WORK.md#recover-a-send-after-losing-the-result).
 
 ## Collect and withdraw an explicit vote
 
