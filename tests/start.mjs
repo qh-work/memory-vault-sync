@@ -86,7 +86,20 @@ const val = (id, x) => {
 const click = (id) => elem(id).onclick()
 const text = (id) => elem(id).textContent
 const checked = new Set(),
+  patches = {},
   commands = {}
+function dshConfig(path, args) {
+  return [
+    '- insert:',
+    '    - id: memory-vault',
+    "      name: '@deepseek-ai/dsh-mcp-client'",
+    '      config:',
+    '        serverName: memoryVault',
+    '        transport: stdio',
+    '        command: ' + JSON.stringify(path),
+    '        args: ' + JSON.stringify(args),
+  ].join('\n')
+}
 let cases = 0,
   tamper = 0,
   wrong = 0,
@@ -116,7 +129,7 @@ for (const lang of ['zh-CN', 'en']) {
       [...clients],
       task === 'mail'
         ? ['terminal']
-        : ['terminal', 'codex', 'copilot', 'vscode', 'mcp', ...(task === 'keep' ? ['mcpb'] : [])],
+        : ['terminal', 'codex', 'copilot', 'dsh', 'vscode', 'mcp', ...(task === 'keep' ? ['mcpb'] : [])],
     )
     for (const client of clients)
       for (const platform of ['linux', 'windows', 'darwin'])
@@ -141,6 +154,14 @@ for (const lang of ['zh-CN', 'en']) {
             task === 'session'
               ? ['mcp', '--session']
               : ['mcp', '--profile', 'atlasdemo', ...(task === 'read' ? [] : ['--notes'])]
+          if (client === 'dsh') {
+            assert.equal(config, dshConfig(win ? 'C:/Tools/Memory Vault/vault.exe' : '/absolute/path/to/vault', args))
+            assert.match(text('story'), /--patch .\/trial\.cordis\.yml/)
+            if (task === 'read') {
+              assert.match(text('expect'), /file_missing/)
+              assert.match(text('story'), /mcp__memoryVault__recall/)
+            }
+          }
           if (['vscode', 'copilot', 'mcp'].includes(client)) {
             let key = client === 'vscode' ? 'servers' : 'mcpServers'
             let def = { command: win ? 'C:/Tools/Memory Vault/vault.exe' : '/absolute/path/to/vault', args }
@@ -169,14 +190,17 @@ for (const lang of ['zh-CN', 'en']) {
           assert.equal(copied, config)
           clipboard++
           const field = elem('local-path')
-          const use = ['vscode', 'copilot', 'mcp'].includes(client)
+          const use = ['vscode', 'copilot', 'mcp', 'dsh'].includes(client)
           assert.equal(elem('path-wrap').hidden, !use)
           if (use) {
             const name = win ? 'C:/Tools/资料夹 [A]/vault.exe' : '/opt/资料夹 [A]/vault'
             field.value = win ? name.replaceAll('/', '\\') : name
             field.oninput()
             const key = client === 'vscode' ? 'servers' : 'mcpServers'
-            assert.equal(JSON.parse(text('config'))[key].memoryVault.command, name)
+            if (client === 'dsh') {
+              assert.equal(text('config'), dshConfig(name, args))
+              patches[platform + '/' + task] = text('config')
+            } else assert.equal(JSON.parse(text('config'))[key].memoryVault.command, name)
             assert(!elem('copy').disabled)
             await click('copy')
             const last = copied
@@ -234,7 +258,7 @@ for (const lang of ['zh-CN', 'en']) {
           cases++
         }
   }
-  for (const host of ['terminal', 'codex', 'mcp', 'vscode', 'copilot', 'mcpb']) {
+  for (const host of ['terminal', 'codex', 'mcp', 'dsh', 'vscode', 'copilot', 'mcpb']) {
     await click('task-keep')
     val('client', host)
     await click('continue')
@@ -259,8 +283,8 @@ for (const lang of ['zh-CN', 'en']) {
   assert.equal(text('feedback'), '')
 }
 assert.equal(checked.size, 12)
-assert.equal(cases, 204)
-assert.deepEqual([transitions, paths, invalidPaths], [12, 108, 1080])
+assert.equal(cases, 240)
+assert.deepEqual([transitions, paths, invalidPaths], [14, 144, 1440])
 let resolve
 const f = load(text('filename'))
 const pending = new Promise((r) => (resolve = r))
@@ -298,6 +322,7 @@ const report = {
   invalid_paths_rejected: invalidPaths,
   old_selection_ignored: true,
   copy_paused_on_mismatch: true,
+  patches,
   commands,
 }
 if (evidencePath) fs.writeFileSync(evidencePath, JSON.stringify(report, null, 2) + '\n')

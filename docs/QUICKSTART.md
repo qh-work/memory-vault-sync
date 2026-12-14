@@ -65,6 +65,8 @@ Reuse a `topic` for the same decision. The optional `aka` adds search terms. Exp
 
 ## Connect an MCP host
 
+[Codex, Copilot and VS Code](#codex-and-vs-code) · [MCPorter and DeepSeek Harness](#mcporter-and-deepseek-harness) · [MCPB bundles](#memory-vault-notes)
+
 Search the official MCP Registry for `memory-vault-sync` and check the owner
 `io.github.qh-work`. A client may list the entry but lack support for the
 MCPB package. For a client that already accepts `mcpServers` JSON, verify a ZIP
@@ -207,6 +209,33 @@ Use **MCP: Open User Configuration** for the editor-managed `mcp.json`. Merge th
 Remove the trial with `codex mcp remove memory-vault` or by deleting just the new entry from the file you edited.
 
 **Keep a correction across clients.** With permission to save notes, use `mcp --profile sample --notes` with an unused profile name. Repeat both writes. Session notes do not migrate. Give the second client `mcp --profile sample` in the same system home. For Copilot also set `"tools": ["recall"]`. Confirm only `recall` is available and check for C14 alone. Restart both processes to verify persistence. Removing a registration leaves persistent notes on disk.
+
+### MCPorter and DeepSeek Harness
+
+Already have MCPorter? In a trusted, extracted ZIP directory on Linux, try
+these commands with MCPorter 0.18.0. The second command reads the existing
+`exhibit` profile from [the single-call example](#one-process-per-edit).
+
+```sh
+mcporter list --stdio './vault mcp --session' --brief
+mcporter call --stdio './vault mcp --profile exhibit' recall query=Atlas --output json
+```
+
+Expect two local tools in the disposable session. Separate `call` invocations
+restart the server by default, so a session note disappears between calls.
+To hand off a correction, use a persistent profile with approval. For a
+read-only process, omit `--notes`. A Copilot `tools` list does not restrict
+the same command when loaded by MCPorter. Check the live tools before use.
+When the client restarts and the tool schema has no `if_rev`, use one
+long-lived writer or [the conditional commands](#one-process-per-edit).
+Another read in a separate process cannot authorize a legacy edit.
+
+DeepSeek Harness 0.3.0-rc.1 hosts with the official MCP client can use
+the [Cordis patch](OPERATIONS.md#deepseek-harness) or prepare one in
+`Start.html` when included. Add `--patch ./trial.cordis.yml` to a test
+profile's launch command. Verify the `mcp__memoryVault__` tools appear.
+An empty home needs a session or an approved writer to create its first notes.
+The client itself can start even if a read-only plugin has no profile to open.
 
 ### Memory Vault Notes
 
