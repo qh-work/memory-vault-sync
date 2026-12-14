@@ -2,10 +2,61 @@ package vault
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
 )
+
+func TestLargestRelayPageFitsFrame(t *testing.T) {
+	f := world()
+	a, b, r := f.node(t), f.node(t), f.node(t)
+	pair(t, a, b, r)
+	tail, err := a.self.Seal(b.card, p.Content{Text: "tail"}, 3600, f.clock())
+	check(t, err)
+	// A short packet gives the size of one sealed 1 KiB block. Fill the
+	// largest permitted bucket with genuine signed records and escaped text.
+	padded := 1024 * (1 + (p.MaxCiphertext-len(tail.Cipher))/1024)
+	body := p.Content{Text: "x"}
+	for range p.MaxAttachments {
+		record, err := a.self.Record("note", strings.Repeat("\"", p.MaxRecordBytes), nil, f.clock())
+		check(t, err)
+		body.Records = append(body.Records, record)
+	}
+	raw, err := p.Encode(body)
+	check(t, err)
+	room := padded - 4 - len(raw)
+	if room < 0 || 1+(room+1)/2 > p.MaxMessageBytes {
+		t.Fatal("cannot fill maximum size bucket")
+	}
+	body.Text += strings.Repeat("\"", room/2) + strings.Repeat("x", room%2)
+	for range p.MaxPage {
+		packet, err := a.self.Seal(b.card, body, 3600, f.clock())
+		check(t, err)
+		if len(packet.Cipher)+1024 <= p.MaxCiphertext {
+			t.Fatal("not a maximum size packet")
+		}
+		_, err = r.put(a.ID(), packet)
+		check(t, err)
+	}
+	// An extra queued entry forces both pagination fields onto the wire.
+	_, err = r.put(a.ID(), tail)
+	check(t, err)
+	page, err := r.fetch(b.ID(), 0, 0)
+	check(t, err)
+	if len(page.Items) != p.MaxPage || page.Through == 0 {
+		t.Fatal("incomplete page")
+	}
+	wire, err := p.Encode(page)
+	check(t, err)
+	if len(wire) > p.MaxFrame {
+		t.Fatalf("page needs %d bytes, frame allows %d", len(wire), p.MaxFrame)
+	}
+	var decoded p.Response
+	check(t, p.DecodeCanonical(wire, &decoded))
+	_, err = b.self.Open(decoded.Items[0].Packet, f.now.Load())
+	check(t, err)
+}
 
 func TestSharedMailboxRotatesWithArrivalsAndRestart(t *testing.T) {
 	f := world()
@@ -153,5 +204,46 @@ func TestIdleTicksBackOffButManualSyncIsImmediate(t *testing.T) {
 	check(t, err)
 	if paused.Mailboxes != 0 {
 		t.Fatal("backoff did not survive restart")
+	}
+}
+
+// Keep the offline capacity calculator and the worked example in SCALING.md
+// tied to real signatures, canonical JSON, bucket edges and RPC framing.
+func TestCapacityCalculatorMatchesV2Wire(t *testing.T) {
+	f := world()
+	a, b, r := f.node(t), f.node(t), f.node(t)
+	pair(t, a, b, r)
+	size := func(value any) int {
+		t.Helper()
+		raw, err := p.Encode(value)
+		check(t, err)
+		return len(raw)
+	}
+	const proofs = 2 * (4 + p.SignatureSize)
+	const headers = 2 * 4
+	if idle := proofs + headers + size(p.Request{Op: "fetch"}) + size(p.Response{}); idle != 10746 {
+		t.Fatalf("empty poll uses %d bytes before TLS", idle)
+	}
+	for _, tc := range []struct{ text, queued int }{
+		{1, 8541}, {1009, 8541}, {1010, 9565}, {2033, 9565}, {2034, 10589}, {2048, 10589},
+	} {
+		packet, err := a.self.Seal(b.card, p.Content{Text: strings.Repeat("x", tc.text)}, 86400, f.clock())
+		check(t, err)
+		if got := int(relaySlotBytes) + len(packet.Cipher); got != tc.queued ||
+			len(packet.Signature) != 5357 || relaySlotBytes != 6381 {
+			t.Fatalf("%d text bytes cost %d logical relay bytes", tc.text, got)
+		}
+		if tc.text != 2048 {
+			continue
+		}
+		req := p.Request{Op: "deliver", Packet: &packet}
+		resp, err := b.Handle(a.ID(), req)
+		check(t, err)
+		if resp.Receipt == nil {
+			t.Fatal("expected signed receipt")
+		}
+		if total := proofs + headers + size(req) + size(resp); total != 31134 {
+			t.Fatalf("direct RPC uses %d bytes before TLS (%d + %d JSON)", total, size(req), size(resp))
+		}
 	}
 }

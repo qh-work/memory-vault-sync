@@ -143,8 +143,14 @@ func (s *Server) run(ctx context.Context, r Request) (any, error) {
 	}
 	switch r.Op {
 	case "card":
-		if err := empty(); err != nil {
+		var a struct {
+			Renew bool `json:"renew"`
+		}
+		if err := decode(&a); err != nil {
 			return nil, err
+		}
+		if a.Renew {
+			return vault.PairCard(s.Endpoints)
 		}
 		return vault.Card(s.Endpoints)
 	case "trust":

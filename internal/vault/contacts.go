@@ -48,11 +48,21 @@ func (v *Vault) issueCard(endpoints []string, force bool) (p.Card, error) {
 			return err
 		}
 		now := v.now()
+		if err := clockOK(tx, now.Unix()); err != nil {
+			return err
+		}
 		if !force && ok && prev.Router == v.openRouting && slices.Equal(prev.Endpoints, endpoints) && prev.Expires > now.Unix()+p.MaxCardTTL/2 {
 			card = prev
-			return card.Verify(now.Unix())
+			return v.self.VerifyOwnCard(card, now.Unix())
 		}
-		card, err = v.self.Advertise(endpoints, prev.Revision+1, now, v.openRouting)
+		// Leave room for multiple changes in the same second. A host
+		// restoring an older backup normally overtakes cards issued after
+		// that snapshot, without lowering anyone's existing replay floor.
+		if now.Unix() < 1 || now.Unix() > p.MaxRevision/1024 || prev.Revision >= p.MaxRevision {
+			return p.ErrCapacity
+		}
+		revision := max(prev.Revision+1, now.Unix()*1024)
+		card, err = v.self.Advertise(endpoints, revision, now, v.openRouting)
 		if err != nil {
 			return err
 		}

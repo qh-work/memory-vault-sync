@@ -29,6 +29,10 @@ memory-vault-v*.zip
 
 # Private state, credentials and generated deliverables
 *.db
+*.db.keys
+*.invite
+.rotate-*.tmp
+.backup-*.tmp
 *.bolt
 *.snapshot
 *.sock

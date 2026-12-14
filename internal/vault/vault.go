@@ -44,6 +44,9 @@ func New(db *s.DB, options Options) (*Vault, error) {
 	if options.Clock == nil {
 		options.Clock = time.Now
 	}
+	if err := db.Identity().RetireKeys(options.Clock().Unix()); err != nil {
+		return nil, err
+	}
 	return &Vault{db: db, self: db.Identity(), now: options.Clock, network: options.Transport, directoryLimit: options.DirectoryLimit, openRouting: options.OpenRouting}, nil
 }
 

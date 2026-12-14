@@ -55,8 +55,10 @@ func (s Scope) Allows(a netip.Addr) bool {
 }
 
 type Transport struct {
-	cert  tls.Certificate
-	scope Scope
+	identity *p.Identity
+	certMu   sync.Mutex
+	cert     *tls.Certificate
+	scope    Scope
 }
 
 func New(id *p.Identity, scope Scope) (*Transport, error) {
@@ -69,13 +71,33 @@ func New(id *p.Identity, scope Scope) (*Transport, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Transport{cert: c, scope: scope}, nil
+	return &Transport{identity: id, cert: &c, scope: scope}, nil
+}
+
+// A service may outlive its self-signed certificate. Both TLS roles fetch
+// the same immutable certificate at handshake time. Replace the wrapper
+// before expiry while preserving the pinned signing keys and peer ID.
+func (t *Transport) certificate() (*tls.Certificate, error) {
+	t.certMu.Lock()
+	defer t.certMu.Unlock()
+	now := time.Now()
+	if now.Before(t.cert.Leaf.NotBefore) || !now.Add(24*time.Hour).Before(t.cert.Leaf.NotAfter) {
+		c, err := t.identity.Certificate()
+		if err != nil {
+			return nil, err
+		}
+		t.cert = &c
+	}
+	return t.cert, nil
 }
 
 func (t *Transport) config(expected string) *tls.Config {
 	cfg := &tls.Config{
-		MinVersion: tls.VersionTLS13, NextProtos: []string{p.ALPN}, SessionTicketsDisabled: true,
-		Certificates: []tls.Certificate{t.cert},
+		MinVersion:             tls.VersionTLS13,
+		MaxVersion:             tls.VersionTLS13,
+		CurvePreferences:       []tls.CurveID{tls.X25519MLKEM768},
+		NextProtos:             []string{p.ALPN},
+		SessionTicketsDisabled: true,
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			id, err := p.PeerID(cs)
 			if err != nil || expected != "" && id != expected {
@@ -86,9 +108,14 @@ func (t *Transport) config(expected string) *tls.Config {
 	}
 	if expected == "" {
 		cfg.ClientAuth = tls.RequireAnyClientCert
+		cfg.GetCertificate = func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return t.certificate() }
 	} else {
-		// No public CA. VerifyConnection above requires the exact pinned key.
+		// No public CA. VerifyConnection pins both keys before we send a
+		// client certificate. AuthenticateTLS then requires both signatures.
 		cfg.InsecureSkipVerify = true
+		cfg.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			return t.certificate()
+		}
 	}
 	return cfg
 }
@@ -152,6 +179,9 @@ func (t *Transport) call(parent context.Context, id, address string, req p.Reque
 			return p.Response{}, p.ErrAuth
 		}
 		return p.Response{}, p.ErrOffline
+	}
+	if _, err := t.identity.AuthenticateTLS(conn, id); err != nil {
+		return p.Response{}, err
 	}
 	if err := writeFrame(conn, req); err != nil {
 		return p.Response{}, p.ErrOffline
@@ -271,7 +301,7 @@ func (t *Transport) serve(ctx context.Context, l net.Listener, handle Handler, f
 			if conn.HandshakeContext(ctx) != nil {
 				return
 			}
-			peer, err := p.PeerID(conn.ConnectionState())
+			peer, err := t.identity.AuthenticateTLS(conn, "")
 			if err != nil {
 				return
 			}

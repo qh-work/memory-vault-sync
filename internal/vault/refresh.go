@@ -45,7 +45,7 @@ func (v *Vault) Refresh(ctx context.Context) (RefreshReport, error) {
 		if !own.Router {
 			return p.ErrAuth
 		}
-		if err := own.Verify(v.now().Unix()); err != nil {
+		if err := v.self.VerifyOwnCard(own, v.now().Unix()); err != nil {
 			return err
 		}
 		cursor, _, err := s.Get[[]byte](tx, "local", "refreshAfter")

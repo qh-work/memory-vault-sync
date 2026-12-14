@@ -21,13 +21,13 @@ class Pairing(unittest.TestCase):
     def setUp(self):
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
-        self.root = Path(home.name) / ".memory-vault"
+        self.root = Path(home.name) / ".memory-vault" / "v2"
         self.env = dict(os.environ, HOME=home.name, USERPROFILE=home.name)
 
     def cli(self, mode, name, *flags, raw=b"", fail=False):
         proc = subprocess.run([BIN, mode, "--profile", name, *flags], input=raw,
                               env=self.env, capture_output=True, timeout=15)
-        self.assertFalse(b"mv1." in proc.stdout + proc.stderr)
+        self.assertFalse(b"mv2." in proc.stdout + proc.stderr)
         self.assertEqual(proc.returncode != 0, fail, proc.stderr)
         if fail:
             self.assertFalse(proc.stdout)
@@ -52,7 +52,7 @@ class Pairing(unittest.TestCase):
             try:
                 yield proc
                 out, err = proc.communicate(timeout=10)
-                self.assertFalse(b"mv1." in out + err)
+                self.assertFalse(b"mv2." in out + err)
                 self.assertEqual(proc.returncode, 0, err)
             finally:
                 watchdog.cancel()
@@ -63,8 +63,8 @@ class Pairing(unittest.TestCase):
     def pair(self, peer="bob", alias="blue", *, via=None):
         route = ("--via", via) if via else ()
         with self.live("invite", "alice", "--as", alias, *route) as host:
-            ticket = host.stdout.readline(4096)
-            self.assertTrue(ticket.startswith(b"mv1.") and ticket.endswith(b"\n"))
+            ticket = host.stdout.readline(36 * 1024 + 2)
+            self.assertTrue(ticket.startswith(b"mv2.") and ticket.endswith(b"\n"))
             if via:
                 self.cli("pair", peer, "--as", "green", raw=ticket, fail=True)
             self.cli("pair", peer, "--as", "green", *route, raw=ticket)
@@ -79,7 +79,7 @@ class Pairing(unittest.TestCase):
                 row = proc.stdout.readline(1025)
                 self.assertTrue(row.endswith(b"\n"), "missing agent reply")
                 self.assertLessEqual(len(row), 1024)
-                self.assertNotRegex(row, rb"[0-9a-f]{64}|mv1\.|127\.0\.0\.1")
+                self.assertNotRegex(row, rb"[0-9a-f]{64}|mv[12]\.|127\.0\.0\.1")
                 return json.loads(row)
 
             self.assertTrue(call(receive=True)["ok"])
@@ -151,10 +151,39 @@ class Pairing(unittest.TestCase):
         self.cli("unpair", "alice", "--as", "blue")
         self.cli("agent", "alice", "--chat", "blue", fail=True)
 
+    def test_v2_file_invitation_and_separate_profiles(self):
+        # An existing v1 path must never be overwritten or treated as a v2 database.
+        legacy = self.root.parent / "data" / "v-alice" / "vault.db"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_bytes(b"synthetic former profile")
+        private = self.root / "handoff" / "one.invite"
+        with self.live("invite", "alice", "--as", "blue", "--out", private) as host:
+            self.assertEqual(json.loads(host.stdout.readline(200)), {"ready": True})
+            token = private.read_bytes()
+            self.assertTrue(token.startswith(b"mv2.") and token.endswith(b"\n"))
+            self.assertLessEqual(len(token), 36 * 1024 + 1)
+            if os.name != "nt":
+                self.assertEqual(private.stat().st_mode & 0o077, 0)
+            self.cli("pair", "bob", "--as", "green", raw=token)
+        self.assertEqual(legacy.read_bytes(), b"synthetic former profile")
+        self.cli("invite", "other", "--as", "blue", "--out", private, fail=True)
+        self.assertEqual(private.read_bytes(), token)
+        self.cli("pair", "bob", "--as", "green", "--out", private, fail=True)
+        self.assertTrue((self.root / "data" / "v-alice" / "vault.db.keys").is_file())
+
+    def test_orphan_receive_key_does_not_create_an_unlock_file(self):
+        stale = self.root / "data" / "v-orphan" / "vault.db.keys"
+        stale.parent.mkdir(parents=True, mode=0o700)
+        stale.write_bytes(b"synthetic sidecar")
+        self.cli("init", "orphan", fail=True)
+        self.assertFalse((self.root / "keys" / "v-orphan.key").exists())
+        self.assertFalse(stale.with_name("vault.db").exists())
+        self.assertEqual(stale.read_bytes(), b"synthetic sidecar")
+
     def test_private_invitation_and_pins(self):
         bob = json.loads(self.cli("init", "bob"))["id"]
         with self.live("invite", "alice", "--as", "blue", "--expect", bob) as host:
-            ticket = host.stdout.readline(4096)
+            ticket = host.stdout.readline(36 * 1024 + 2)
             self.cli("pair", "other", "--as", "green", raw=ticket, fail=True)
             self.cli("pair", "bob", "--as", "green", "--expect", "0" * 64, raw=ticket, fail=True)
             self.cli("pair", "bob", "--as", "green", raw=ticket[:-30] + b"\n", fail=True)
@@ -164,13 +193,13 @@ class Pairing(unittest.TestCase):
         self.cli("invite", "alice", "--as", "blue", "--expect", "1" * 64, fail=True)
         with self.live("invite", "alice", "--as", "blue", "--expect", bob) as host:
             with self.live("pair", "bob", "--as", "green", "--expect", alice) as client:
-                # Pressing Enter suffices in a terminal. Do not send EOF yet.
-                client.stdin.write(host.stdout.readline(4096).rstrip() + b"\r\n")
+                # A complete piped line suffices. Do not send EOF yet.
+                client.stdin.write(host.stdout.readline(36 * 1024 + 2).rstrip() + b"\r\n")
                 client.stdin.flush()
                 self.assertEqual(json.loads(client.stdout.readline(4096)), {"paired": "green", "id": alice})
-            self.assertEqual(json.loads(host.stdout.readline(4096)), {"paired": "blue", "id": bob})
+            self.assertEqual(json.loads(host.stdout.readline(36 * 1024 + 2)), {"paired": "blue", "id": bob})
         with self.live("invite", "alice", "--as", "blue", "--renew") as host:
-            renewal = host.stdout.readline(4096)
+            renewal = host.stdout.readline(36 * 1024 + 2)
             self.cli("pair", "other", "--as", "green", raw=renewal, fail=True)
             self.cli("pair", "bob", "--as", "green", raw=renewal)
         with self.chat("alice", "blue", "--notes") as a:
@@ -219,7 +248,7 @@ class Pairing(unittest.TestCase):
     def test_relay_example(self):
         cmd = [sys.executable, "-B", "-Werror", ROOT / "examples" / "relay.py", BIN]
         result = subprocess.run(cmd, capture_output=True, timeout=60, env=self.env, check=True)
-        self.assertNotIn(b"mv1.", result.stdout + result.stderr)
+        self.assertNotIn(b"mv2.", result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout), {
             "before_receive": "stored", "after_receive": "saved", "relay_restarted": True, "inbox_items": 1,
         })
@@ -235,7 +264,7 @@ class Pairing(unittest.TestCase):
             for name, alias in (("bob", "blue"), ("carol", "teal")):
                 for src, dest in (("alice", name), (name, "alice")):
                     server.call("lane", **{"from": ids[src], "to": ids[dest], "until": int(time.time()) + 172800,
-                                           "items": 32, "bytes": 131072})
+                                           "items": 32, "bytes": 256 * 1024})
                 self.pair(name, alias, via=relay)
             for name, other in (("alice", "bob"), ("bob", "alice")):
                 peer = self.host(name, "peer", id=ids[other])
@@ -283,7 +312,7 @@ class Pairing(unittest.TestCase):
             send(5, text="blocked", to="blue"), send(6, text="blocked", request="hidden-key"))
         for extra in ((), ("--notes",)):
             raw = self.cli("mcp", "alice", "--chat", "blue", *extra, raw=requests)
-            self.assertNotRegex(raw, rb"[0-9a-f]{64}|mv1\.|127\.0\.0\.1")
+            self.assertNotRegex(raw, rb"[0-9a-f]{64}|mv[12]\.|127\.0\.0\.1")
             _, listing, result, *rejected = raw.splitlines()
             self.assertLess(len(listing), 1100)
             tools = {t["name"]: t["inputSchema"] for t in json.loads(listing)["result"]["tools"]}

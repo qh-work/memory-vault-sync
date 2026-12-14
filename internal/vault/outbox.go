@@ -2,6 +2,7 @@ package vault
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"slices"
 	"time"
@@ -122,7 +123,7 @@ func (v *Vault) Send(post Post) (Progress, error) {
 			if err := tx.Adjust("pending", 1, 32768); err != nil {
 				return "", err
 			}
-			if err := tx.Adjust("pendingBytes", int64(len(packet.Cipher)), 256<<20); err != nil {
+			if err := tx.Adjust("pendingBytes", int64(len(packet.Cipher)+p.SignatureSize), 256<<20); err != nil {
 				return "", err
 			}
 			j.Seq, err = tx.Next("outbox")
@@ -259,7 +260,8 @@ func (v *Vault) attempt(ctx context.Context, id string) (Progress, error) {
 			}
 			// Persist capped exponential backoff, with a stable per-packet stagger.
 			backoff := int64(1) << min(j.Attempts-1, 8)
-			jitter := int64(j.Packet.Signature[0]) * (backoff / 4) / 256
+			salt := sha256.Sum256([]byte(j.ID))
+			jitter := int64(salt[0]) * (backoff / 4) / 256
 			j.Next = min(j.Expires, v.now().Unix()+backoff+jitter)
 		}
 	}
@@ -275,7 +277,7 @@ func (v *Vault) commitAttempt(j job, oldKey string, terminal bool) (Progress, er
 			if err := tx.Adjust("pending", -1, 0); err != nil {
 				return err
 			}
-			if err := tx.Adjust("pendingBytes", -int64(len(j.Packet.Cipher)), 0); err != nil {
+			if err := tx.Adjust("pendingBytes", -int64(len(j.Packet.Cipher)+p.SignatureSize), 0); err != nil {
 				return err
 			}
 			for _, record := range j.Shares {

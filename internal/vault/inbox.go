@@ -55,15 +55,42 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 		}
 		return c, nil
 	}
-	if err := v.db.View(func(tx *s.Tx) error { _, err := check(tx); return err }); err != nil {
-		return p.Receipt{}, false, err
+	// A restored backup has durable receipts but no receive keys. For an
+	// authenticated retry we can return precisely the original receipt.
+	// Never re-admit a body or relax sender, path, clock or expiry checks.
+	if packet.To != v.ID() {
+		return p.Receipt{}, false, p.ErrAuth
+	}
+	var id string
+	var receipt p.Receipt
+	err := v.db.View(func(tx *s.Tx) error {
+		if err := clockOK(tx, now); err != nil {
+			return err
+		}
+		if _, err := check(tx); err != nil {
+			return err
+		}
+		id = packet.ID()
+		old, ok, err := s.Get[savedMessage](tx, "seen", tx.Blind("seen", id))
+		if err != nil || !ok {
+			return err
+		}
+		if err := packet.Verify(now); err != nil {
+			return err
+		}
+		if err := old.Receipt.Verify(id, packet.Header, now); err != nil {
+			return err
+		}
+		receipt = old.Receipt
+		return nil
+	})
+	if err != nil || receipt.ID != "" {
+		return receipt, false, err
 	}
 	c, err := v.self.Open(packet, now)
 	if err != nil {
 		return p.Receipt{}, false, err
 	}
-	id := packet.ID()
-	var receipt p.Receipt
 	var fresh bool
 	err = v.db.Update(func(tx *s.Tx) error {
 		now = v.now().Unix()
@@ -89,7 +116,7 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 			receipt = old.Receipt
 			return receipt.Verify(id, packet.Header, now)
 		}
-		charge := int64(len(packet.Cipher))
+		charge := int64(len(packet.Cipher) + p.SignatureSize)
 		if err := tx.Adjust("seen", 1, 65536); err != nil {
 			return err
 		}

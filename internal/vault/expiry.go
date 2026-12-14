@@ -32,6 +32,9 @@ func (v *Vault) Sweep(limit int) (int, error) {
 	if limit < 1 || limit > 512 {
 		return 0, p.ErrInvalid
 	}
+	if err := v.self.RetireKeys(v.now().Unix()); err != nil {
+		return 0, err
+	}
 	// Avoid a writer transaction and its fsync for idle periodic passes.
 	var due bool
 	err := v.db.View(func(tx *s.Tx) error {

@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
+	s "github.com/qh-work/memory-vault-sync/internal/store"
 )
 
 func TestDropSavedReplyRestartAndConsume(t *testing.T) {
@@ -181,7 +183,7 @@ func TestRelayOfflineRestartAndReplicaFailure(t *testing.T) {
 	if report.Failures != 1 || report.Received != 1 {
 		t.Fatalf("unexpected mail %+v", report)
 	}
-	if r2.status(t).RelayBytes != overhead {
+	if r2.status(t).RelayBytes != 1024+p.SignatureSize {
 		t.Fatal("body retained after ack")
 	}
 	if b.status(t).Memories != 0 {
@@ -240,6 +242,54 @@ func TestRelayLostPutAndConfirmation(t *testing.T) {
 	}
 }
 
+func TestRelayDeliveryAcrossKeyRotation(t *testing.T) {
+	f := world()
+	const week = 7 * 24 * 3600
+	boundary := (f.now.Load()/week + 1) * week
+	f.now.Store(boundary - 120)
+	a, b, r := f.node(t), f.node(t), f.node(t)
+	pair(t, a, b, r)
+	b.offline.Store(true) // The recipient only dials out to the relay.
+	queue := func(text string) string {
+		t.Helper()
+		msg, err := a.Send(Post{Request: p.RandomID(), To: b.ID(), Text: text, TTL: p.MaxTTL})
+		check(t, err)
+		a.retry(t, msg.ID, "stored")
+		return msg.ID
+	}
+	receive := func(id string) {
+		t.Helper()
+		r.restart(t)
+		b.restart(t)
+		if report := b.sync(t); report.Received != 1 || report.Failures != 0 {
+			t.Fatalf("mail lost during key rotation: %+v", report)
+		}
+		a.retry(t, id, "saved")
+	}
+
+	before := queue("previous window")
+	f.now.Store(boundary + 120)
+	receive(before)
+	// The sender keeps the original card while the recipient sleeps for a
+	// week. Only the older packet's key and receipt may be retired now.
+	after := queue("current window")
+	f.now.Store(boundary + week)
+	for _, node := range []*endpoint{b, r} {
+		n, err := node.Sweep(8)
+		check(t, err)
+		if n != 1 {
+			t.Fatalf("swept %d messages, want 1", n)
+		}
+	}
+	if r.status(t).RelayEntries != 1 {
+		t.Fatal("live relay packet removed")
+	}
+	receive(after)
+	if st := b.status(t); st.Inbox != 2 {
+		t.Fatal("key retirement affected unread mail")
+	}
+}
+
 func TestRelayIsolationAndAtomicCapacity(t *testing.T) {
 	f := world()
 	a, b, r, c := f.node(t), f.node(t), f.node(t), f.node(t)
@@ -264,7 +314,7 @@ func TestRelayIsolationAndAtomicCapacity(t *testing.T) {
 	}
 	wg.Wait()
 	st := r.status(t)
-	if accepted.Load() != 3 || st.RelayEntries != 3 || st.RelayBytes != 3*(1024+48+overhead) {
+	if accepted.Load() != 3 || st.RelayEntries != 3 {
 		t.Fatal("quota overspend")
 	}
 	r.restart(t)
@@ -279,6 +329,13 @@ func TestRelayIsolationAndAtomicCapacity(t *testing.T) {
 	check(t, err)
 	if len(reply.Items) != 3 {
 		t.Fatal("missing items")
+	}
+	var charged int64
+	for _, item := range reply.Items {
+		charged += int64(1024 + len(item.Packet.Signature) + len(item.Packet.Cipher))
+	}
+	if st.RelayBytes != charged || r.status(t).RelayBytes != charged {
+		t.Fatal("incorrect charge for queued packets")
 	}
 	first := reply.Items[0].Packet
 	_, err = r.Handle(c.ID(), p.Request{Op: "put", Packet: &first})
@@ -315,6 +372,114 @@ func TestRelayIsolationAndAtomicCapacity(t *testing.T) {
 		t.Fatal("capacity leaked")
 	}
 }
+
+func TestRelayByteQuotaAcrossConfirmationAndExpiry(t *testing.T) {
+	f := world()
+	a, b, c, r := f.node(t), f.node(t), f.node(t), f.node(t)
+	seal := func(src *endpoint, text string, ttl int64) p.Packet {
+		t.Helper()
+		packet, err := src.self.Seal(b.card, p.Content{Text: text}, ttl, f.clock())
+		check(t, err)
+		return packet
+	}
+	cost := func(packet p.Packet) int64 {
+		return int64(1024 + len(packet.Signature) + len(packet.Cipher))
+	}
+	grant := func(from string, size int64) {
+		t.Helper()
+		check(t, r.SetLane(Lane{from, b.ID(), f.now.Load() + 3600, 4, size}))
+	}
+	usage := func(items, size int64) {
+		t.Helper()
+		st := r.status(t)
+		if st.RelayEntries != items || st.RelayBytes != size {
+			t.Fatalf("charged %d items and %d bytes, want %d and %d", st.RelayEntries, st.RelayBytes, items, size)
+		}
+	}
+
+	want(t, r.SetLane(Lane{a.ID(), b.ID(), f.now.Load() + 3600, 1, relaySlotBytes + p.MinCiphertext - 1}), p.ErrInvalid)
+	first := seal(a, strings.Repeat("x", 1024), 60)
+	next := seal(a, strings.Repeat("x", 2048), 120)
+	other := seal(c, "other", 180)
+	receipt, err := b.self.Receipt(first, f.now.Load())
+	check(t, err)
+	retained := int64(1024 + len(receipt.Signature))
+	grant(a.ID(), cost(first)-1)
+	_, err = r.put(a.ID(), first)
+	want(t, err, p.ErrCapacity)
+	usage(0, 0)
+	grant(a.ID(), cost(first))
+	_, err = r.put(a.ID(), first)
+	check(t, err)
+	grant(c.ID(), cost(other))
+	_, err = r.put(c.ID(), other)
+	check(t, err)
+	usage(2, cost(first)+cost(other))
+
+	check(t, r.confirm(b.ID(), receipt))
+	r.restart(t)
+	check(t, r.confirm(b.ID(), receipt))
+	reply, err := r.put(a.ID(), first)
+	check(t, err)
+	if reply.Receipt == nil || !bytes.Equal(reply.Receipt.Signature, receipt.Signature) {
+		t.Fatal("lost saved receipt")
+	}
+	usage(2, retained+cost(other))
+	grant(a.ID(), retained+cost(next)-1)
+	_, err = r.put(a.ID(), next)
+	want(t, err, p.ErrCapacity)
+	usage(2, retained+cost(other))
+	grant(a.ID(), retained+cost(next))
+	_, err = r.put(a.ID(), next)
+	check(t, err)
+	r.restart(t)
+	usage(3, retained+cost(next)+cost(other))
+
+	for i, remaining := range []int64{cost(next) + cost(other), cost(other), 0} {
+		f.now.Add(60)
+		n, err := r.Sweep(1)
+		check(t, err)
+		if n != 1 {
+			t.Fatal("missing expiry")
+		}
+		usage(int64(2-i), remaining)
+	}
+	// Reuse exactly the reclaimed lane capacity after another restart.
+	r.restart(t)
+	again := seal(a, "again", 60)
+	grant(a.ID(), cost(again))
+	_, err = r.put(a.ID(), again)
+	check(t, err)
+	usage(1, cost(again))
+}
+
+func TestRelayGlobalByteQuota(t *testing.T) {
+	f := world()
+	a, b, r := f.node(t), f.node(t), f.node(t)
+	pair(t, a, b, r)
+	packet, err := a.self.Seal(b.card, p.Content{Text: "last slot"}, 60, f.clock())
+	check(t, err)
+	// Simulate other lanes occupying the relay without writing 512 MiB.
+	const limit = 512 << 20
+	used := limit - int64(1024+len(packet.Cipher)+len(packet.Signature))
+	check(t, r.db.Update(func(tx *s.Tx) error {
+		return tx.Adjust("relaybytes", used+1, limit)
+	}))
+	_, err = r.put(a.ID(), packet)
+	want(t, err, p.ErrCapacity)
+	if st := r.status(t); st.RelayBytes != used+1 || st.RelayEntries != 0 {
+		t.Fatal("failed admission changed global usage")
+	}
+	check(t, r.db.Update(func(tx *s.Tx) error {
+		return tx.Adjust("relaybytes", -1, limit)
+	}))
+	_, err = r.put(a.ID(), packet)
+	check(t, err)
+	if st := r.status(t); st.RelayBytes != limit || st.RelayEntries != 1 {
+		t.Fatal("incorrect charge at global quota")
+	}
+}
+
 func TestExpiryBackoffAndRollback(t *testing.T) {
 	f := world()
 	a, b := f.node(t), f.node(t)

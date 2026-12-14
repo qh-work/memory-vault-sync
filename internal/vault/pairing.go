@@ -168,7 +168,7 @@ func (v *Vault) BindChat(name string, chat Chat, card p.Card) error {
 		if err != nil {
 			return err
 		}
-		if err := own.Verify(now); err != nil {
+		if err := v.self.VerifyOwnCard(own, now); err != nil {
 			return err
 		}
 		if own.ID != tx.LocalID() || own.Router || !slices.Equal(own.Endpoints, chatList(chat.Bind)) || !chat.accepts(card) {

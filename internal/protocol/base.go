@@ -4,10 +4,6 @@ package protocol
 
 import (
 	"bytes"
-	"crypto/ecdh"
-	"crypto/ed25519"
-	"crypto/hkdf"
-	"crypto/hpke"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,13 +11,14 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 )
 
 const (
-	Version         = "1.0.0-alpha.2"
-	ALPN            = "memory-vault/1"
+	Version         = "2.0.0-alpha.1"
+	ALPN            = "memory-vault/2"
 	MaxFrame        = 1024 * 1024
 	MaxTTL          = 7 * 24 * 3600
 	MaxCardTTL      = 30 * 24 * 3600
@@ -30,7 +27,7 @@ const (
 	MaxAttachments  = 4
 	MaxRecordBytes  = 8192
 	MaxMessageBytes = 16384
-	MaxCiphertext   = 96 * 1024
+	MaxCiphertext   = 120 * 1024
 	MaxRevision     = 1<<53 - 1
 )
 
@@ -112,52 +109,6 @@ func signedBytes(role string, value any) ([]byte, error) {
 	}
 	return append([]byte(ALPN+"\x00"+role+"\x00"), b...), nil
 }
-func verify(id, role string, value any, sig []byte) bool {
-	if !ValidID(id) || len(sig) != ed25519.SignatureSize {
-		return false
-	}
-	pub, _ := hex.DecodeString(id)
-	b, err := signedBytes(role, value)
-	return err == nil && ed25519.Verify(pub, b, sig)
-}
-
-var kem = hpke.DHKEM(ecdh.X25519())
-
-type Identity struct {
-	ID      string
-	signing ed25519.PrivateKey
-	box     hpke.PrivateKey
-}
-
-func NewIdentity(seed []byte) (*Identity, error) {
-	if len(seed) != 32 {
-		return nil, ErrInvalid
-	}
-	s, err := hkdf.Key(sha256.New, seed, nil, ALPN+"/ed25519", 32)
-	if err != nil {
-		return nil, err
-	}
-	signing := ed25519.NewKeyFromSeed(s)
-	clear(s)
-	ikm, err := hkdf.Key(sha256.New, seed, nil, ALPN+"/hpke", 32)
-	if err != nil {
-		return nil, err
-	}
-	box, err := kem.DeriveKeyPair(ikm)
-	clear(ikm)
-	if err != nil {
-		return nil, err
-	}
-	return &Identity{hex.EncodeToString(signing.Public().(ed25519.PublicKey)), signing, box}, nil
-}
-
-func (i *Identity) sign(role string, value any) ([]byte, error) {
-	b, err := signedBytes(role, value)
-	if err != nil {
-		return nil, err
-	}
-	return ed25519.Sign(i.signing, b), nil
-}
 
 type Address struct {
 	ID        string   `json:"id"`
@@ -181,19 +132,26 @@ func (i *Identity) Card(endpoints []string, revision int64, now time.Time) (Card
 	return i.Advertise(endpoints, revision, now, false)
 }
 func (i *Identity) Advertise(endpoints []string, revision int64, now time.Time, router bool) (Card, error) {
-	c := Card{Address: Address{i.ID, i.box.PublicKey().Bytes(), endpoints, revision, now.Unix() + MaxCardTTL, router}}
+	c := Card{Address: Address{ID: i.ID, Endpoints: endpoints, Revision: revision, Expires: now.Unix() + MaxCardTTL, Router: router}}
+	if err := c.validateAddress(now.Unix()); err != nil {
+		return Card{}, err
+	}
 	var err error
+	c.Box, err = i.issueKeys(now.Unix())
+	if err != nil {
+		return Card{}, err
+	}
 	c.Signature, err = i.sign("contact", c.Address)
 	if err != nil {
 		return Card{}, err
 	}
 	return c, c.Verify(now.Unix())
 }
-func (c Card) Verify(now int64) error {
-	if c.Revision < 1 || c.Revision > MaxRevision || len(c.Endpoints) > 3 || c.Router && len(c.Endpoints) != 1 || len(c.Box) != 32 {
+func (c Card) validateAddress(now int64) error {
+	if c.Revision < 1 || c.Revision > MaxRevision || len(c.Endpoints) > 3 || c.Router && len(c.Endpoints) != 1 {
 		return ErrInvalid
 	}
-	if c.Expires <= now || c.Expires > now+MaxCardTTL+MaxClockSkew {
+	if now <= 0 || c.Expires > MaxRevision || c.Expires <= now || c.Expires > now+MaxCardTTL+MaxClockSkew {
 		return ErrExpired
 	}
 	for n, ep := range c.Endpoints {
@@ -206,15 +164,30 @@ func (c Card) Verify(now int64) error {
 			}
 		}
 	}
-	if _, err := kem.NewPublicKey(c.Box); err != nil || !verify(c.ID, "contact", c.Address, c.Signature) {
+	return nil
+}
+
+func (c Card) Verify(now int64) error {
+	if err := c.validateAddress(now); err != nil {
+		return err
+	}
+	if !c.validBoxes() || !verify(c.ID, "contact", c.Address, c.Signature) {
 		return ErrAuth
 	}
 	return nil
 }
 func (c Card) Replaces(old Card) error {
-	if c.ID != old.ID || !bytes.Equal(c.Box, old.Box) || c.Revision < old.Revision ||
-		(c.Revision == old.Revision && !bytes.Equal(c.Signature, old.Signature)) {
+	// A newer dual-signed card may rotate the encryption keys. Equal
+	// revisions must describe precisely the same address, even with
+	// randomized ML-DSA signatures.
+	if c.ID != old.ID || c.Revision < old.Revision ||
+		(c.Revision == old.Revision && !c.SameAddress(old)) {
 		return ErrConflict
 	}
 	return nil
+}
+
+func (c Card) SameAddress(other Card) bool {
+	return c.ID == other.ID && c.Revision == other.Revision && c.Expires == other.Expires &&
+		c.Router == other.Router && bytes.Equal(c.Box, other.Box) && slices.Equal(c.Endpoints, other.Endpoints)
 }

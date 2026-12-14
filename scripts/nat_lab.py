@@ -145,8 +145,8 @@ def pair_by_relay(a, b, relay):
                           stdout=subprocess.PIPE, stdin=subprocess.DEVNULL) as issuer:
         try:
             must(select.select([issuer.stdout], [], [], 10)[0], "invitation timed out")
-            token = issuer.stdout.readline(2050)
-            must(token.startswith(b"mv1.") and token.endswith(b"\n"), "no invitation")
+            token = issuer.stdout.readline(36 * 1024 + 2)
+            must(token.startswith(b"mv2.") and token.endswith(b"\n"), "no invitation")
             must(not run(a.ns, "ss", "-H", "-lnt"), "inviter opened a listener")
             reply = subprocess.check_output([*b.cmd, "pair", *b.paths, "--as", "green",
                                              "--expect", a.id, *policy], input=token, timeout=30)

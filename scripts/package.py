@@ -30,6 +30,7 @@ FILES = (
     *NOTICES, "docs/SCALING.md", "docs/OPERATIONS.md",
     "docs/capacity.html", "clients/python/vault.py", "clients/node/vault.mjs",
     "clients/node/vault.d.mts", "examples/exchange.py", "examples/overlay.py", "examples/relay.py",
+    "scripts/restricted.py", "docs/evidence/restricted.json",
     "testdata/envelope.json", "docs/evidence/compact.json", "docs/evidence/direct.json",
     "docs/evidence/mailbox.json", "docs/evidence/memory.json", "docs/evidence/model.json",
     "docs/evidence/relay.json", "docs/evidence/routed.json", "docs/evidence/route-trials.json",

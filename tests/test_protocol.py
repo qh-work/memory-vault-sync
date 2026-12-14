@@ -104,7 +104,7 @@ class Conformance(unittest.TestCase):
         self.assertEqual(b.call("sync")["received"], 1)
         self.assertEqual(b.call("receive")[0]["text"], payload["text"])
         self.assertEqual(a.call("retry", id=queued["id"])["state"], "saved")
-        self.assertEqual(s.call("status")["relay_bytes"], 1024)
+        self.assertEqual(s.call("status")["relay_bytes"], 1024 + 5357)
         self.assertEqual(b.call("sync")["received"], 0)
         self.assertEqual(len(b.call("receive")), 1)
 

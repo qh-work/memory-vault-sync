@@ -102,7 +102,7 @@ func TestSealedEvidenceAndReceipt(t *testing.T) {
 	if bytes.Equal(pkt.Cipher, other.Cipher) || pkt.ID() == other.ID() {
 		t.Fatal("non-random encryption")
 	}
-	if (len(pkt.Cipher)-48)%1024 != 0 {
+	if (len(pkt.Cipher)-sealOverhead)%1024 != 0 {
 		t.Fatal("padding")
 	}
 	raw, err := Encode(pkt)
