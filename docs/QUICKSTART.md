@@ -64,7 +64,19 @@ Configure the verified executable as a stdio server. Use `mcp --session` for tem
 
 Check the actual schema in `tools/list`. A write-only host with `--allow remember` omits `topic`. Stop if you need a targeted update and this field is unavailable. Dropping the field could leave both decisions active.
 
-Alternatively, if your host accepts unsigned native bundles, verify and open the matching `.mcpb` from the release. Select the correct CPU yourself. The bundle always uses the `mcpb-notes` profile and exposes only those two local tools. Clients sharing a system home can access the same notes in turn, even if they use different models or accounts. Use separate protected homes for different users. Keep invitations and keys out of prompts.
+### Memory Vault Notes
+
+For persistent notes in a host that accepts unsigned native MCP bundles, find `io.github.qh-work/memory-vault-sync` in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3) or choose one v2.0.0-alpha.3 bundle below. MCPB 0.3 lists the OS only. Check the CPU in the filename.
+
+| System | x86-64 (Intel or AMD) | ARM64 (including Apple silicon) |
+|---|---|---|
+| Linux | [`linux-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-linux-amd64.mcpb) | [`linux-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-linux-arm64.mcpb) |
+| macOS | [`darwin-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-darwin-amd64.mcpb) | [`darwin-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-darwin-arm64.mcpb) |
+| Windows | [`windows-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-windows-amd64.mcpb) | [`windows-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-windows-arm64.mcpb) |
+
+Compare the file's SHA-256 with its `fileSha256` in the registry and the matching line of [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/SHA256SUMS) before opening it. Matching hashes show the bytes agree. They do not authenticate the publisher.
+
+The bundle starts `mcp --profile mcpb-notes --notes`. Check that the host offers exactly `recall` and `remember` for this server. It cannot send mail. Clients sharing a system home can open the same notes in turn, even with different models or accounts. Use separate protected homes for different users. For temporary notes, read-only access, a different profile or peer mail, use the ZIP instead. Keep invitations and keys out of prompts.
 
 ## Optional Agent Skill
 
@@ -75,6 +87,13 @@ Review the file before installing it. With a GitHub CLI version that offers [gh 
 ```sh
 gh skill preview qh-work/memory-vault-sync memory-vault@main
 gh skill install qh-work/memory-vault-sync memory-vault@main --agent codex
+```
+
+If you use the [skills CLI](https://github.com/vercel-labs/skills/tree/v1.11.0), you can preview the pinned release in an empty project with Node.js 22.20+ and Git. The second command installs just the instructions for Codex in this project and writes a lockfile. Review the file first. These POSIX commands disable CLI telemetry and its online audit. They still contact npm and GitHub.
+
+```sh
+DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.3 --list
+DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.3 --project --skill memory-vault --agent codex --yes
 ```
 
 Try the sample profile above with `mcp --profile sample --brief`. Ask the agent “Search for rollout. When is Atlas scheduled?” The result should need review. A note or receipt alone cannot authorize a follow-up action.

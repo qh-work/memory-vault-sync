@@ -38,4 +38,15 @@ For offline verification of a downloaded release, put exactly the six ZIPs, six 
 
 Full verification checks the source version, commit, names, file types, permissions, fixed timestamps, digests and bundled guides and examples against the source. Each MCPB uses the same executable as its matching ZIP and a deterministic MCPB 0.3 manifest. It starts only `mcp --profile mcpb-notes --notes` for local recall and writing. Neither format is signed. Matching checksums alone cannot authenticate the source. Rebuild independently and compare the per-platform `executable_sha256` values in `manifest.json`. Archive bytes also depend on Python and zlib versions.
 
+## MCP Registry
+
+The repository's `server.json` describes the published local notes bundles. Keep it outside the archives. After full release verification from the matching tag, regenerate it using the downloaded artifacts and an independently verified release commit. Run these commands in a source checkout that contains `scripts/registry.py`.
+
+```sh
+python3 scripts/registry.py --out dist/release --expect-commit "$RELEASE_COMMIT" > server.candidate.json
+diff -u server.json server.candidate.json
+```
+
+The generator rechecks all six pairs, including the exact MCPB tool preset. It does not compare bundled guides to the current working tree. Review differences before replacing the published snapshot. No network access or publication occurs. After publication, compare every URL and digest with the active [registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/latest).
+
 Treat the compact interface as a cost budget. New capabilities need concrete use cases. Measure tool-list and response size and provide an explicit host permission for each independent effect.
