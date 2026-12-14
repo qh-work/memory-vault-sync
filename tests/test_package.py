@@ -8,12 +8,13 @@ import sys
 import tempfile
 import unittest
 import zipfile
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "scripts"), *sys.path]):
     import package
+    import registry
 
 COMMIT = "ab" * 20
 
@@ -88,6 +89,46 @@ class Packages(unittest.TestCase):
                                  {"command": "${__dirname}/" + binary,
                                   "args": ["mcp", "--profile", "mcpb-notes", "--notes"]})
                 self.assertEqual([t["name"] for t in info["tools"]], ["recall", "remember"])
+
+    def test_registry_record_uses_verified_bundles(self):
+        with redirect_stderr(io.StringIO()), patch.object(
+                package.subprocess, "run", side_effect=AssertionError("offline check")):
+            record = registry.from_release(self.out, COMMIT)
+            with self.assertRaisesRegex(ValueError, "commit"):
+                registry.from_release(self.out, "cd" * 20)
+        bundles = record["packages"]
+        self.assertEqual(len(bundles), 6)
+        for pair, item in zip(self.meta["archives"], bundles, strict=True):
+            path = self.out / pair["mcpb"]["file"]
+            self.assertEqual(item["fileSha256"], package.digest(path.read_bytes()))
+            self.assertEqual(item["identifier"], f"{registry.REPO}/releases/download/{package.version()}/{path.name}")
+            self.assertEqual(item["transport"], {"type": "stdio"})
+            self.assertEqual(item["registryType"], "mcpb")
+        self.meta["archives"].pop()
+        self.rehash()
+        with redirect_stderr(io.StringIO()), self.assertRaisesRegex(ValueError, "six"):
+            registry.from_release(self.out, COMMIT)
+
+    def test_published_discovery_matches_install_guide(self):
+        record = json.loads((package.ROOT / "server.json").read_bytes())
+        tag = "v" + record["version"]
+        urls = [row["identifier"] for row in record["packages"]]
+        hashes = {t: p["fileSha256"] for t, p in zip(package.PLATFORMS, record["packages"], strict=True)}
+        self.assertEqual(record, registry.document(tag, hashes))
+        self.assertEqual(len(set(hashes.values())), 6)
+        guide = (package.ROOT / "docs/QUICKSTART.md").read_text(encoding="utf-8")
+        discovery = json.loads((package.ROOT / ".well-known/agent-memory.json").read_bytes())["mcpb_notes"]
+        self.assertIn(discovery["registry"], guide)
+        self.assertTrue(discovery["registry"].endswith("/" + record["name"].replace("/", "%2F") +
+                                                       "/versions/" + record["version"]))
+        for target, url in zip(package.PLATFORMS, urls, strict=True):
+            self.assertIn(f"[`{target}`]({url})", guide)
+            manifest = json.loads(package.mcpb_manifest(tag, target))
+            self.assertEqual(discovery["args"], manifest["server"]["mcp_config"]["args"])
+            self.assertEqual(discovery["tools"], [t["name"] for t in manifest["tools"]])
+        self.assertIs(discovery["network"], False)
+        self.assertIs(discovery["persistent"], True)
+        self.assertIs(discovery["shared_within_system_home"], True)
 
     def test_offline_guides_and_discovery(self):
         path = self.out / self.meta["archives"][0]["file"]

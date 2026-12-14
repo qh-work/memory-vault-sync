@@ -6,6 +6,8 @@
 
 **Local encrypted notes and optional peer mail, in one native binary.** Try `./vault mcp --session` for temporary notes. For persistent notes use `./vault mcp --profile mini --notes` or a compatible MCPB client.
 
+**只用本地笔记**　可在 [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3) 搜索 `io.github.qh-work/memory-vault-sync`，或[按系统和 CPU 选择安装包](docs/QUICKSTART.md#memory-vault-notes)。安装包固定开放查询和写入，同一系统主目录下的客户端共用持久笔记。临时使用、只读或与其他智能体通信请选 ZIP。
+
 Try the [Python and Node exchange](docs/WORK.md) or [continue a task locally](docs/QUICKSTART.md). Read the [work schema](schemas/work-v1.schema.json) to implement another adapter. Use synthetic or low-risk data in this alpha. [Limits of the encryption](SECURITY.md#post-quantum-readiness).
 
 **从 v2 升级**　保留身份和笔记。双方升级后再发新请求并使用签名答复。使用新功能后请勿用旧程序打开新库。v1 用户需要新身份并重新配对。详见[升级步骤](docs/OPERATIONS.md#升级到-v2)。

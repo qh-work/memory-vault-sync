@@ -3,6 +3,15 @@
   "version": "2.0.0-alpha.3",
   "protocol": "memory-vault/2",
   "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3",
+  "mcpb_notes": {
+    "registry": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3",
+    "select_by": ["os", "cpu"],
+    "args": ["mcp", "--profile", "mcpb-notes", "--notes"],
+    "tools": ["recall", "remember"],
+    "network": false,
+    "persistent": true,
+    "shared_within_system_home": true
+  },
   "host_examples": {
     "capabilities_args": ["capabilities"],
     "signed_answer_demo_args": ["demo", "--answer"],
