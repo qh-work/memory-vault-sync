@@ -90,12 +90,15 @@
 
 [换网与中继停机](evidence/roaming-nat.json)再加两种故障。在发送前停止中继，确认发件端只显示 `queued`。重启发送进程和中继后，用原请求键重试，确认暂存。中继再次重启。两端分别在接收来信和回信之前，更换最外层网关的出站地址、上联网段和下一跳。测试检查新地址的路由、网关计数增长、两份签名回执以及入箱去重。中继本身的地址保持不变。本实验没有模拟移动设备的无线链路、漫游延迟或公网 IP 被封锁。
 
+[alpha.2 的结构化通信测试](evidence/work-nat.json)在上述双层换网条件下，使用 `request` 和带引用的 `notice`。两边收到的本地短编号不同。进程重启后，发送方仍按自己的原编号匹配答复。全程 2 封信、2 份签名回执、0 条重复投递和 0 条自动笔记。此项只验证这里的故障组合，不能推算公网可用率。先前的容量数字保留原测试版本。
+
 需要 Linux 允许非特权用户命名空间，并安装 iproute2、util-linux、procps 和 iptables。以下命令从源码目录执行。脚本只在新建的隔离网络中配置路由与转发，宿主网络无需修改。
 
 ```sh
 python3 scripts/nat_lab.py ./vault --layers 1
 python3 scripts/nat_lab.py ./vault --layers 2
 python3 scripts/nat_lab.py ./vault --layers 2 --roam
+python3 scripts/nat_lab.py ./vault --layers 2 --roam --work
 ```
 
 这验证了可达的第三方中继路径。没有测试真实运营商网络、跨境链路、UDP 打洞或完全没有可达节点时的通信。

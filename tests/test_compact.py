@@ -99,7 +99,7 @@ class Compact(unittest.TestCase):
         self.assertEqual([t["name"] for t in result[1]["result"]["tools"]], ["recall"])
         self.assertLessEqual(len(lines(result[1])), 300)
         self.assertIn("error", result[2])
-        full = self.invoke("mcp", "--allow", "recall,remember,receive,send", "--to", "teal=" + self.a, raw=raw)
+        full = self.invoke("mcp", "--bridge-notes", "--allow", "recall,remember,receive,send", "--to", "teal=" + self.a, raw=raw)
         self.assertEqual(len(full[1]["result"]["tools"]), 4)
         self.assertNotIn(self.a.encode(), lines(full[1]))
         self.assertLess(len(lines(full[1])), 1100)

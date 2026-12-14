@@ -79,6 +79,15 @@ func single(ctx context.Context, local *api.Server, c settings, op string, in io
 		if c.request != "" {
 			args["request"] = c.request
 		}
+		if c.intent != "" {
+			args["intent"] = c.intent
+		}
+		if c.memory != "" {
+			args["memory"] = c.memory
+		}
+		if c.reply != "" {
+			args["reply"] = c.reply
+		}
 		if c.topic != "" {
 			args["topic"] = c.topic
 		}

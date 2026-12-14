@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.0.0-alpha.2
+
+- Exchange typed notices and requests with local reply references. Match answers across reordered delivery. Commands stay off the model's execution path. Publish the [work v1 schema](schemas/work-v1.schema.json) and [Python and Node exercise](examples/portable.py).
+- Add `--inbox` for a single paired sender and `--session` for 16 temporary notes with a 30-minute write lifetime. Require `--bridge-notes` to expose mail and persistent notes in one model context. Keep the default recall-only tools.
+- Bind explicit agreements to a packet, parties, reviewed text and deadline. Check a trusted list of 2–16 responders in one local snapshot. Local withdrawal is immediate. Notification is a separate action. A unanimous tally never executes anything.
+- Filter revoked, expired, restored typed and withdrawn work in model previews. Keep operator history. Add `capabilities`, Python and Node session clients and an offline, digest-pinned installer for native ZIPs.
+
+Keep v2 alpha.1 profiles and signing identities. Update both endpoints for typed mail. Avoid reopening upgraded profiles with older binaries. Review mixed permissions before restarting. See [upgrade instructions](docs/OPERATIONS.md#升级到-v2) and [security boundaries](SECURITY.md).
+
 ## v2.0.0-alpha.1
 
 Breaking peer and storage release. Upgrade both endpoints, relays and directories together. Named profiles live in a separate v2 directory. Existing v1 profiles, keys, backups, packets and contacts stay on their original version. There is no in-place conversion. Verify new IDs and pair again.

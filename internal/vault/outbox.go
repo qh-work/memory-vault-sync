@@ -18,8 +18,11 @@ type Post struct {
 	Memories []string `json:"memories,omitempty"`
 	TTL      int64    `json:"ttl,omitempty"`
 	ReplyTo  string   `json:"reply_to,omitempty"`
+	Work     *p.Work  `json:"work,omitempty"`
+	Terms    string   `json:"terms_sha256,omitempty"`
 }
 type Progress struct {
+	Ref       string     `json:"-"` // returned only to the local sender of a request
 	ID        string     `json:"id"`
 	To        string     `json:"to"`
 	State     string     `json:"state"`
@@ -41,6 +44,7 @@ type job struct {
 	Routes []route
 	Shares []string
 	Packet *p.Packet
+	Guard  *workGuard `json:",omitempty"`
 }
 
 func (j job) dueKey() string { return s.Number(uint64(j.Next)) + s.Number(j.Seq) }
@@ -56,6 +60,13 @@ func (v *Vault) Send(post Post) (Progress, error) {
 			return Progress{}, err
 		}
 	}
+	if post.Work == nil || post.Work.Kind != "agree" {
+		if post.Terms != "" {
+			return Progress{}, p.ErrInvalid
+		}
+	} else if !p.ValidID(post.Terms) {
+		return Progress{}, p.ErrInvalid
+	}
 	var progress Progress
 	err := v.db.Update(func(tx *s.Tx) error {
 		id, err := once(tx, "send", post.Request, post, func() (string, error) {
@@ -67,7 +78,7 @@ func (v *Vault) Send(post Post) (Progress, error) {
 			if !c.Allow.Send || len(post.Memories) > 0 && !c.Allow.Share {
 				return "", p.ErrAuth
 			}
-			if post.ReplyTo != "" {
+			if post.ReplyTo != "" && post.Work == nil {
 				ref, err := s.MustGet[savedMessage](tx, "seen", tx.Blind("seen", post.ReplyTo))
 				if err != nil {
 					return "", err
@@ -76,7 +87,7 @@ func (v *Vault) Send(post Post) (Progress, error) {
 					return "", p.ErrAuth
 				}
 			}
-			body := p.Content{Text: post.Text, ReplyTo: post.ReplyTo}
+			body := p.Content{Text: post.Text, ReplyTo: post.ReplyTo, Work: post.Work}
 			for _, id := range post.Memories {
 				r, err := record(tx, id)
 				if err != nil {
@@ -91,12 +102,26 @@ func (v *Vault) Send(post Post) (Progress, error) {
 			if ttl == 0 {
 				ttl = 86400
 			}
+			if post.Work != nil {
+				if err := body.CheckWork(); err != nil {
+					return "", err
+				}
+				if err := prepareWork(tx, c, post, now.Unix(), &ttl); err != nil {
+					return "", err
+				}
+			}
 			packet, err := v.self.Seal(c.Card, body, ttl, now)
 			if err != nil {
 				return "", err
 			}
 			id := packet.ID()
 			j := job{Progress: Progress{ID: id, To: post.To, State: "queued", Next: now.Unix(), Expires: packet.Expires}, Epoch: c.Epoch, Packet: &packet}
+			if post.Work != nil {
+				j.Guard, err = trackWork(tx, c, body, id, packet.Expires, now.Unix(), true)
+				if err != nil {
+					return "", err
+				}
+			}
 			// Revoking one intermediary does not disable a valid direct path
 			// or unrelated relays. Freeze only the currently authorized subset.
 			epochs := make(map[string]uint64, len(c.Via))
@@ -152,6 +177,9 @@ func (v *Vault) Send(post Post) (Progress, error) {
 			return err
 		}
 		progress = j.Progress
+		if j.Guard != nil && j.Guard.Kind == "request" {
+			progress.Ref = requestRef(tx, j.ID)
+		}
 		return nil
 	})
 	if err != nil {
@@ -212,6 +240,10 @@ func (v *Vault) attempt(ctx context.Context, id string) (Progress, error) {
 			return nil
 		}
 		if !dest.Allow.Send || dest.Epoch != j.Epoch {
+			blocked = true
+			return nil
+		}
+		if j.Guard != nil && !j.Guard.mayRetry(tx, dest, now) {
 			blocked = true
 			return nil
 		}

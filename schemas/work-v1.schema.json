@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Decrypted work content v1",
+  "description": "Structure only. Check canonical encoding, signatures and reply context separately.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["work"],
+  "properties": {
+    "work": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind"],
+      "properties": {
+        "v": { "const": 1 },
+        "kind": { "type": "string" },
+        "memory": { "enum": ["session", "review"] }
+      },
+      "dependentSchemas": {
+        "memory": { "properties": { "kind": { "enum": ["notice", "request"] } } }
+      }
+    },
+    "text": {
+      "description": "Also enforce the 16,384-byte UTF-8 limit and local privacy rules.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16384,
+      "pattern": "[^\\u0009-\\u000d \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]",
+      "not": { "pattern": "[\\u0000\\ud800-\\udfff]" }
+    },
+    "reply_to": {
+      "description": "A notice may reference the original request.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "oneOf": [
+    {
+      "required": ["text"],
+      "properties": {
+        "work": { "properties": { "kind": { "const": "notice" } } }
+      }
+    },
+    {
+      "required": ["text"],
+      "properties": {
+        "work": { "properties": { "kind": { "enum": ["request", "command", "proposal"] } } },
+        "reply_to": false
+      }
+    },
+    {
+      "required": ["reply_to"],
+      "properties": {
+        "work": { "properties": { "kind": { "enum": ["agree", "decline", "withdraw"] } } },
+        "text": false
+      }
+    }
+  ]
+}

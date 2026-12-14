@@ -1,0 +1,34 @@
+package api
+
+import (
+	"time"
+
+	p "github.com/qh-work/memory-vault-sync/internal/protocol"
+	v "github.com/qh-work/memory-vault-sync/internal/vault"
+)
+
+// Capabilities describes the executable, never a peer, account or live grant.
+// A host can select a safe adapter before it obtains any profile access.
+func Capabilities() any {
+	return object{
+		"version": p.Version, "protocol": p.ALPN, "default_tools": []string{"recall"},
+		"session": object{
+			"max_notes": sessionLimit, "ttl_seconds": int(sessionTTL / time.Second),
+			"profile": false, "network": false,
+		},
+		"mail": object{
+			"inbox_only": true, "mixed_notes_requires_bridge": true, "auto_import": false,
+		},
+		"work": object{
+			"v": 1, "agent_send": []string{"notice", "request"}, "reply_by_ref": true,
+			"admin_only":   []string{"command", "proposal", "agree", "decline", "withdraw"},
+			"memory_hints": []string{"session", "review"}, "auto_execute": false,
+			"max_respondents": v.MaxRespondents,
+		},
+		"security": object{
+			"tls": "1.3", "group": "X25519MLKEM768", "hpke": "MLKEM768X25519",
+			"signatures_required": []string{"Ed25519", "ML-DSA-65"},
+			"automatic_downgrade": false,
+		},
+	}
+}

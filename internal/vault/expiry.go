@@ -79,6 +79,10 @@ func (v *Vault) Sweep(limit int) (int, error) {
 				err = expireSlot(tx, e)
 			case "directory":
 				err = expireCard(tx, e)
+			case "proposal":
+				err = expireProposal(tx, e)
+			case "earlyVeto":
+				err = expireVeto(tx, e)
 			default:
 				return p.ErrCorrupt
 			}

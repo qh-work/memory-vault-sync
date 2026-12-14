@@ -23,16 +23,28 @@ type Access struct {
 // NewChatAccess is bound to a host-resolved contact. Optional notes still
 // require explicit consent because a model may copy a note into an outgoing text.
 func NewChatAccess(name, id string, notes bool) (*Access, error) {
-	allow := "receive,send"
-	if notes {
-		allow += ",remember,recall"
-	}
-	a, err := NewAccess(allow, []string{name + "=" + id})
+	a, err := NewInboxAccess(name, id)
 	if err != nil {
 		return nil, err
 	}
-	a.chat = id
+	a.enabled["send"] = true
+	if notes {
+		a.enabled["remember"], a.enabled["recall"] = true, true
+	}
 	return a, nil
+}
+
+// NewInboxAccess keeps the paired name for display and restricts both the
+// listener and the inbox cursor to that peer. It grants no outbox access.
+func NewInboxAccess(name, id string) (*Access, error) {
+	if !v.ValidName(name) || !p.ValidID(id) {
+		return nil, p.ErrInvalid
+	}
+	return &Access{
+		enabled:    map[string]bool{"receive": true},
+		recipients: map[string]string{name: id},
+		chat:       id,
+	}, nil
 }
 
 func NewAccess(allow string, destinations []string) (*Access, error) {
@@ -66,6 +78,13 @@ func (a *Access) allows(op string) bool {
 	}
 	return a.enabled[op]
 }
+
+// A temporary session cannot inherit mail access even if an embedding host
+// accidentally attaches a broader allowlist or a persistent Vault.
+func (s *Server) allowsAgent(op string) bool {
+	return s.Access.allows(op) && (s.Session == nil || op == "remember" || op == "recall")
+}
+
 func (a *Access) sender(id string) string {
 	if a != nil {
 		for name, value := range a.recipients {
@@ -85,6 +104,11 @@ type preview struct {
 	Short       bool   `json:"truncated,omitzero"`
 	Conflict    bool   `json:"conflict,omitzero"`
 	Attachments int    `json:"attachments,omitzero"`
+	Intent      string `json:"intent,omitempty"`
+	Memory      string `json:"memory,omitempty"`
+	Ref         string `json:"ref,omitempty"`
+	Disposition string `json:"disposition,omitempty"`
+	Withheld    bool   `json:"withheld,omitzero"`
 }
 
 // Keep a UTF-8 boundary and charge the JSON-escaped length. Even pathological
@@ -109,28 +133,27 @@ func excerpt(text, from string) preview {
 
 // The named listener is a mail endpoint for exactly one authenticated peer.
 func (s *Server) ChatHandler(peer string, r p.Request) (p.Response, error) {
-	if s.Access == nil || peer == "" || peer != s.Access.chat || r.Op != "deliver" {
+	if !s.allowsAgent("receive") || peer == "" || peer != s.Access.chat || r.Op != "deliver" {
 		return p.Response{}, p.ErrAuth
 	}
 	return s.Vault.Handle(peer, r)
 }
 
 func (s *Server) SyncChat(ctx context.Context, scheduled bool) error {
-	if s.Access == nil || s.Access.chat == "" || !s.Online {
-		return p.ErrAuth
-	}
-	attempt, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	return s.Vault.SyncChat(attempt, s.Access.chat, scheduled, false)
+	return s.syncChat(ctx, scheduled, false)
 }
 
 func (s *Server) PollChat(ctx context.Context) error {
-	if s.Access == nil || s.Access.chat == "" || !s.Online {
+	return s.syncChat(ctx, false, true)
+}
+
+func (s *Server) syncChat(ctx context.Context, scheduled, inboundOnly bool) error {
+	if !s.allowsAgent("receive") || s.Access.chat == "" || !s.Online {
 		return p.ErrAuth
 	}
 	attempt, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	return s.Vault.SyncChat(attempt, s.Access.chat, false, true)
+	return s.Vault.SyncChat(attempt, s.Access.chat, scheduled, inboundOnly || !s.allowsAgent("send"))
 }
 
 // HandleAgent accepts one small object per call. The regular run interface
@@ -147,7 +170,7 @@ func (s *Server) HandleAgent(ctx context.Context, line []byte) any {
 	args := map[string]jsontext.Value{}
 	for name, value := range raw {
 		switch name {
-		case "to", "request", "after", "topic", "aka":
+		case "to", "request", "after", "topic", "aka", "intent", "memory", "reply":
 			args[name] = value
 		case "remember", "recall", "receive", "send":
 			if op != "" {
@@ -178,7 +201,7 @@ func (s *Server) HandleAgent(ctx context.Context, line []byte) any {
 }
 
 func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool) any {
-	if !s.Access.allows(op) {
+	if !s.allowsAgent(op) {
 		return failure(p.ErrAuth)
 	}
 	if ctx.Err() != nil {
@@ -194,10 +217,24 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 	if p.Decode(args, &params) != nil {
 		return failure(p.ErrInvalid)
 	}
-	for k, val := range params {
-		if string(val) == "null" || string(val) == `""` || mcp && (k == "request" || (k == "to" && s.Access.chat != "")) {
+	for _, val := range params {
+		if string(val) == "null" || string(val) == `""` {
 			return failure(p.ErrInvalid)
 		}
+	}
+	// MCP cannot supply host retry keys or override a pinned destination.
+	if mcp && params["request"] != nil {
+		return failure(p.ErrInvalid)
+	}
+	if mcp && params["to"] != nil && (op != "send" || s.Access.chat != "") {
+		return failure(p.ErrInvalid)
+	}
+	// Write-only collectors cannot advance a topic or probe its state.
+	if op == "remember" && params["topic"] != nil && !s.allowsAgent("recall") {
+		return failure(p.ErrAuth)
+	}
+	if s.Session != nil {
+		return s.Session.call(op, args)
 	}
 	switch op {
 	case "remember":
@@ -209,10 +246,6 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 		if p.Decode(args, &a) != nil {
 			return failure(p.ErrInvalid)
 		}
-		// Write-only collectors cannot advance a topic or probe its state.
-		if a.Topic != "" && !s.Access.allows("recall") {
-			return failure(p.ErrAuth)
-		}
 		if err := s.Vault.SaveNote(a.Text, a.Labels, a.Request); err != nil {
 			return failure(err)
 		}
@@ -222,9 +255,29 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 			Text    string `json:"text"`
 			Request string `json:"request"`
 			To      string `json:"to"`
+			Intent  string `json:"intent"`
+			Memory  string `json:"memory"`
+			Reply   string `json:"reply"`
 		}
 		if p.Decode(args, &a) != nil || len(a.Text) > 1024 || a.Text == "" {
 			return failure(p.ErrInvalid)
+		}
+		var work *p.Work
+		if a.Reply != "" {
+			if !s.allowsAgent("receive") {
+				return failure(p.ErrAuth)
+			}
+			if len(a.Reply) != 22 || a.Intent != "" && a.Intent != "notice" {
+				return failure(p.ErrInvalid)
+			}
+			a.Intent = "notice"
+		}
+		if a.Intent != "" || a.Memory != "" {
+			if a.Intent != "notice" && a.Intent != "request" ||
+				a.Memory != "" && a.Memory != "session" && a.Memory != "review" {
+				return failure(p.ErrInvalid)
+			}
+			work = &p.Work{V: 1, Kind: a.Intent, Memory: a.Memory}
 		}
 		id := s.Access.recipients[a.To]
 		if a.To == "" {
@@ -236,10 +289,18 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 		if a.Request == "" {
 			a.Request = p.RandomID()
 		}
-		progress, err := s.Vault.Send(v.Post{Request: a.Request, To: id, Text: a.Text})
+		post := v.Post{Request: a.Request, To: id, Text: a.Text, Work: work}
+		var progress v.Progress
+		var err error
+		if a.Reply != "" {
+			progress, err = s.Vault.Reply(post, a.Reply)
+		} else {
+			progress, err = s.Vault.Send(post)
+		}
 		if err != nil {
 			return failure(err)
 		}
+		ref := progress.Ref
 		if s.Access.chat != "" && s.Online && (progress.State == "queued" || progress.State == "stored") && progress.Next <= time.Now().Unix() {
 			// The host chose this exact path. A timeout still leaves an
 			// idempotent, durable mail job; never report a speculative receipt.
@@ -249,7 +310,11 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 				progress = updated
 			}
 		}
-		return object{"ok": true, "state": progress.State}
+		reply := object{"ok": true, "state": progress.State}
+		if ref != "" {
+			reply["ref"] = ref
+		}
+		return reply
 	case "recall":
 		var a struct {
 			Query string `json:"query"`
@@ -302,27 +367,52 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 		var entries []v.Delivery
 		var err error
 		if s.Access.chat != "" {
-			entries, err = s.Vault.ReceiveFrom(s.Access.chat, a.After, 3)
+			entries, err = s.Vault.ReceiveActiveFrom(s.Access.chat, a.After, 3)
 		} else {
-			entries, err = s.Vault.Receive(a.After, 3)
+			entries, err = s.Vault.ReceiveActive(a.After, 3)
 		}
 		if err != nil {
 			return failure(err)
 		}
-		items := []preview{}
-		var next uint64
-		for _, d := range entries[:min(2, len(entries))] {
-			item := excerpt(d.Text, s.Access.sender(d.From))
-			item.Attachments = len(d.Records)
-			items = append(items, item)
-			next = d.Seq
-		}
-		reply := object{"ok": true, "untrusted": true, "messages": items}
-		if len(entries) > 2 || s.Access.chat != "" && len(entries) > 0 {
-			reply["next"] = next
-		}
-		return reply
+		return s.Access.mailPage(entries)
 	default:
 		return failure(p.ErrAuth)
 	}
+}
+
+// Work is the sender's declaration. A preview never authorizes a side effect
+// or exposes the record, message or reply IDs used by the operator interface.
+func (a *Access) mailPage(entries []v.Delivery) object {
+	items := []any{}
+	reply := object{"ok": true, "untrusted": true}
+	var next uint64
+	for _, d := range entries[:min(2, len(entries))] {
+		next = d.Seq
+		if d.ID == "" {
+			items = append(items, object{"withheld": true})
+			continue
+		}
+		item := excerpt(d.Text, a.sender(d.From))
+		item.Attachments = len(d.Records)
+		if w := d.Work; w != nil {
+			reply["advisory"] = true
+			item.Intent, item.Memory, item.Ref = w.Kind, w.Memory, d.Ref
+			switch w.Kind {
+			case "notice":
+				item.Disposition = "info"
+			case "request", "proposal", "agree", "decline", "withdraw":
+				item.Disposition = "review"
+			default:
+				// Only the operator can see the command body. Rebuild the
+				// preview so that even its length and truncation stay hidden.
+				item = preview{From: item.From, Intent: w.Kind, Disposition: "blocked", Withheld: true}
+			}
+		}
+		items = append(items, item)
+	}
+	reply["messages"] = items
+	if len(entries) > 2 || a.chat != "" && len(entries) > 0 {
+		reply["next"] = next
+	}
+	return reply
 }

@@ -175,7 +175,7 @@ def pair_by_relay(a, b, relay):
                 issuer.kill()
 
 
-def lab(binary, layers, parent_namespace, roam):
+def lab(binary, layers, parent_namespace, roam, work=False):
     must(os.geteuid() == 0 and os.stat("/proc/self/ns/net").st_ino != parent_namespace,
          "refusing to run in the caller network")
     links = json.loads(run(HOST, "ip", "-json", "link", "show"))
@@ -206,7 +206,9 @@ def lab(binary, layers, parent_namespace, roam):
         a.open("--chat", "blue", mode="agent")
         text = "Synthetic NAT message"
         request = "gateway-outgoing"
-        initial = a.raw({"send": text, "request": request})["state"]
+        fields = {"intent": "request", "memory": "session"} if work else {}
+        emitted = a.raw({"send": text, "request": request, **fields})
+        initial = emitted["state"]
         must(initial == ("queued" if roam else "stored"), "incorrect initial delivery state")
         must(not run(a.ns, "ss", "-H", "-lnt"), "chat sender unexpected listener")
         a.close()
@@ -215,7 +217,8 @@ def lab(binary, layers, parent_namespace, roam):
             must(relay.call("status")["relay_entries"] == 1,
                  "relay not ready or mail unexpectedly stored during outage")
         a.open("--admin", "--network")
-        first = a.call("send", request=request, to=b.id, text=text)
+        typed = {"work": {"v": 1, "kind": "request", "memory": "session"}} if work else {}
+        first = a.call("send", request=request, to=b.id, text=text, **typed)
         must(first["state"] == initial, "repeated submission lost the prior delivery state")
         must(a.call("retry", id=first["id"])["state"] == "stored", "offline storage failed")
         a.close()
@@ -227,25 +230,40 @@ def lab(binary, layers, parent_namespace, roam):
             before_b = move_uplink(g2, 12, 65)
         b.open("--chat", "green", mode="agent")
         preview = b.raw({"receive": True})["messages"]
-        must(preview == [{"from": "green", "text": text}], "wrong scoped mailbox")
+        if work:
+            ref = preview[0]["ref"]
+            must(len(ref) == len(emitted["ref"]) == 22 and ref != emitted["ref"], "local ref mismatch")
+            must(preview == [{"from": "green", "text": text, **fields, "ref": ref,
+                              "disposition": "review"}], "wrong scoped request")
+            notice = b.raw({"send": "Synthetic NAT response", "reply": ref, "request": "gateway-response"})
+            must(notice["state"] == "stored", "reply storage failed")
+        else:
+            must(preview == [{"from": "green", "text": text}], "wrong scoped mailbox")
         must(not run(b.ns, "ss", "-H", "-lnt"), "chat recipient unexpected listener")
         b.open("--admin", "--network")
         must(b.call("sync")["received"] == 0, "duplicate recipient delivery")
         mail = b.call("receive")
         must(len(mail) == 1 and mail[0]["text"] == text, "message mismatch")
         answer = b.call("send", request="gateway-response", to=a.id, reply_to=mail[0]["id"],
-                        text="Synthetic NAT response")
+                        text="Synthetic NAT response", **({"work": {"v": 1, "kind": "notice"}} if work else {}))
         must(b.call("retry", id=answer["id"])["state"] == "stored", "return storage failed")
         if roam:
             before_a = move_uplink(g1, 11, 66)
+        if work:
+            a.open("--chat", "blue", mode="agent")
+            must(a.raw({"receive": True})["messages"] == [
+                {"from": "blue", "text": "Synthetic NAT response", "intent": "notice",
+                 "ref": emitted["ref"], "disposition": "info"}], "missing linked response")
         a.open("--admin", "--network")
-        must(a.call("sync")["received"] == 1, "reply did not arrive")
+        must(a.call("sync")["received"] == (0 if work else 1), "unexpected reply count")
         must(a.call("receive")[0]["reply_to"] == first["id"], "reply correlation failed")
         for sender, dest, msg in [(a, b, first), (b, a, answer)]:
             result = sender.call("retry", id=msg["id"])
             must(result["state"] == "saved" and result["receipt"]["to"] == dest.id,
                  "missing recipient-signed receipt")
             must(sender.call("sync")["received"] == 0, "duplicate delivery")
+            status = sender.call("status")
+            must(status["memories"] == status["pending"] == 0 and status["inbox"] == 1, "unexpected state")
             must(not run(sender.ns, "ss", "-H", "-lnt"), "unexpected TCP listener at endpoint")
         nat_counts = [[translated(g) for g in side] for side in (g1, g2)]
         must(all(count > 0 for side in nat_counts for count in side), "missing NAT counters")
@@ -255,6 +273,7 @@ def lab(binary, layers, parent_namespace, roam):
             must(nat_counts[0][-1] > before_a and nat_counts[1][-1] > before_b,
                  "missing post-move traffic at the outer gateways")
         return {"scope": "isolated_linux_kernel_nat", "version": run([], binary, "version"),
+                **({"work_v": 1, "profile_local_refs": 2, "matched_replies": 1, "notes": 0} if work else {}),
                 "layers_per_endpoint": layers, "overlapping_private_subnets": True,
                 "agent_tcp_listeners": 0, "inbound_port_forwards": 0, "reachable_relays": 1,
                 "single_invitation": True, "scoped_chat": True,
@@ -268,6 +287,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--layers", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--work", action="store_true", help="exchange a typed request and a linked notice")
     parser.add_argument("--roam", action="store_true",
                         help="take the relay offline at submission, then change both uplink subnets")
     parser.add_argument("--isolated-from", type=int, help=argparse.SUPPRESS)
@@ -276,6 +296,7 @@ if __name__ == "__main__":
         subprocess.run(["unshare", "--user", "--map-root-user", "--net", "--", sys.executable,
                         __file__, args.binary.resolve(), "--layers", str(args.layers),
                         *(["--roam"] if args.roam else []),
+                        *(["--work"] if args.work else []),
                         "--isolated-from", str(os.stat("/proc/self/ns/net").st_ino)], check=True)
     else:
-        print(json.dumps(lab(args.binary.resolve(), args.layers, args.isolated_from, args.roam), indent=2))
+        print(json.dumps(lab(args.binary.resolve(), args.layers, args.isolated_from, args.roam, args.work), indent=2))
