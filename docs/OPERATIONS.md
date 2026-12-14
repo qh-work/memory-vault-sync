@@ -28,7 +28,7 @@
 
 ## 最小接入
 
-先执行 `./vault demo`。输出中 `delivery` 为 `saved`，批准前后命中数分别为 0 和 1，`recall_network` 为 `false`。程序结束后删除这次演示的临时身份。
+本地笔记不需要套接字。在解压目录用新配置启动，按下表依次输入两条配色记录，再查“配色”。只应看到深蓝这一条记录，`check` 为真时仍需复核。收发信需要[另行启用](#通信)。
 
 ```sh
 ./vault agent --profile mini --notes
@@ -38,12 +38,14 @@
 
 | 操作 | 单行请求 | 边界 |
 |---|---|---|
-| 查询 | `{"recall":"配色"}` | 查询最多 256 个 UTF-8 字节，分词后须有 1 至 32 个不同索引词。长问题先提取关键词。最多 2 条预览 |
-| 记录 | `{"remember":"配色选青绿色"}` | 最多 1,024 字节，未分主题时默认相同内容和别名幂等 |
+| 记录 | `{"remember":"配色选青绿色","topic":"主色","aka":"品牌颜色"}` | 最多 1,024 字节，未分主题时默认相同内容和别名幂等 |
 | 定向更新 | `{"remember":"配色改用深蓝","topic":"主色","aka":"品牌颜色"}` | 自首次写入就固定同一主题。以后同名写入将替代该主题当前版本。别名可省略 |
+| 查询 | `{"recall":"配色"}` | 查询最多 256 个 UTF-8 字节，分词后须有 1 至 32 个不同索引词。长问题先提取关键词。最多 2 条预览 |
 | 收信 | `{"receive":true}` | 最多两条文本，附件仅显示数量 |
 | 翻页 | `{"receive":true,"after":2}` | 使用上次返回的 `next`，预览不会删除来信 |
 | 发信 | `{"send":"周五见","to":"blue"}` | 最多 1,024 字节，只能向授权别名排队发文本 |
+
+可选的 `./vault demo` 会启动两个临时身份，需要本机回环套接字。沙箱禁用套接字时可跳过这一步。正常输出中 `delivery` 为 `saved`，批准前后命中数分别为 0 和 1，`recall_network` 为 `false`。程序结束后删除临时身份。
 
 `--allow` 是完整权限清单，默认仅 `recall`。可以只给 `remember`，使采集端无法读回历史。每次向模型返回的内容均为不可信数据。`truncated` 表示这段原文被截断，`partial` 表示检索结果受预算或数量限制。出现 `conflict` 时请同时核对有冲突的证据。短接口不能提供任意关系 ID、导入、消费、删除、配置或手动同步。只写采集端不能指定 `topic`。`--notes` 和 `--chat` 是明确的预设，不能与 `--allow`、`--to` 或底层网络参数混用。
 
@@ -99,20 +101,25 @@ MCP 使用 JSON-RPC 2.0 标准输入输出。`recall` 只需 `query`，`remember
 
 1. A 执行 `./vault invite --profile alice --as blue --out "$HOME/.memory-vault/v2/handoff/blue.invite"`。收到 `{"ready":true}` 后保持运行。它只在私有目录新建文件，不能覆盖已有文件。邀请五分钟内有效。
 2. B 在同机同账号的另一终端执行 `./vault pair --profile bob --as green < "$HOME/.memory-vault/v2/handoff/blue.invite"`。跨设备请通过认证的私密渠道传递文件。已知公钥时，双方分别加 `--expect 对方公开ID`。任何能拿到邀请并连上 A 的人都可能先行兑换。配对或超时后移除临时文件。
-3. 两端都应返回 `paired` 和对方公开 `id`。核对后，A 启动 `./vault agent --profile alice --chat blue`，B 启动 `./vault agent --profile bob --chat green`。把 `agent` 换成 `mcp` 可给宿主两个工具。`--chat` 开启已保存范围内的网络，双向文本授权只限这一位联系人。需要记忆时可同时给 `--notes`，此时要考虑模型转发笔记的风险。
-4. A 输入 `{"send":"下周见"}`，B 输入 `{"receive":true}`。非空回复的 `next` 可作为下次的 `after`，收件游标只计算该联系人。每次最多展示两条，读取不删除。消息可能乱序。宿主可用完整接口消费已处理的信件。
-5. 关闭常驻进程后可以改用下方单次模式。完成示例后再撤销授权。
+3. 两端都应返回 `paired` 和对方公开 `id`。核对后，B 启动 `./vault agent --profile bob --chat green`，输入 `{"receive":true}`。等到收到空信箱响应，保持进程运行。
+4. A 启动 `./vault agent --profile alice --chat blue`，输入 `{"send":"下周见"}`。B 再输入 `{"receive":true}`。非空回复的 `next` 可作为下次的 `after`，收件游标只计算该联系人。每次最多展示两条，读取不删除。消息可能乱序。宿主可用完整接口消费已处理的信件。
+5. 尝试下方单次发送时只关闭 A 的常驻进程。完成示例后再撤销授权。
 
-省略 `--out` 时，宿主把以 `mv2.` 开头的一整行写到标准输出。请使用私密管道。邀请最长 36 KiB，直接粘贴到终端可能被静默截断。避免把邀请及其证明放入提示词、公开网页、命令参数、笔记或日志。续约请另选新文件名。Windows PowerShell 可以在同一私有目录用 `Get-Content -LiteralPath .\blue.invite | .\vault.exe pair --profile bob --as green` 读取单行 ASCII 邀请。
+把 `agent` 换成 `mcp` 可给宿主两个工具。`--chat` 开启已保存范围内的网络，双向文本授权只限这一位联系人。需要记忆时可同时给 `--notes`，此时要考虑模型转发笔记的风险。
+
+省略 `--out` 时，宿主把以 `mv2.` 开头的一整行写到标准输出。请使用私密管道。邀请最长 36 KiB，直接粘贴到终端可能被静默截断。避免把邀请及其证明放入提示词、公开网页、命令参数、笔记或日志。续约请另选新文件名。Windows PowerShell 可以在解压目录用 `Get-Content -LiteralPath "$HOME\.memory-vault\v2\handoff\blue.invite" | .\vault.exe pair --profile bob --as green` 读取单行 ASCII 邀请。
 
 默认监听本机回环地址，首次分配空闲端口并保存。`--chat` 重启时需要该端口仍可用。同一私网的两台设备分别在 `invite` 和 `pair` 加上 `--scope lan --listen 本机私网IP:0`。直连要求两边有路由、IP 与连接来源相符。IP 改变或名片到期（最长 30 天）时，A 运行 `./vault invite --profile alice --as blue --renew --out "$HOME/.memory-vault/v2/handoff/renew.invite"`。`--renew` 内置原身份校验，不能同时加 `--expect`。B 用原短名再执行 `pair`。双方保留原网络范围，跨设备时带上新的本地监听地址，使用中继时带上原 `--via`。若中继名片已过期，请先按原授权刷新。续约不能恢复已撤销的联系人。若确认回包丢失或写盘失败，可能只完成一侧。先核对双方公开 ID，再用同一短名和 `--expect` 重做。发现身份不符先撤销。
 
 单次模式适合只有一种权限的上游。发送完成后进程会退出，`queued` 或 `stored` 可由常驻发送端自动补投。也可带不变的请求键和原文再次执行单次发送，任务到达重试时间后才会再尝试投递。直连新来信需要常驻接收端监听。单次读取展示本地已保存的信件，经过中继时额外尝试一次有界拉取，离线缓存会标 `offline` 和 `partial`。
 
+在 A 的终端执行一次，B 保持运行。
+
 ```sh
 printf '%s' '只发送这段获准文字' | ./vault send --profile alice --chat blue --request event-1042
-./vault receive --profile bob --chat green
 ```
+
+等 A 返回 `saved` 后，在 B 的原进程里输入 `{"receive":true}`。如果 A 返回 `queued`，恢复 A 的常驻进程等待补投。想测试单次读取，先关闭 B 的常驻进程，再执行 `./vault receive --profile bob --chat green`。单次读取不会为离线的直连发件端补建连接。
 
 常驻 `--chat` 启动时同步一次，每五秒检查到期任务，空白中继轮询逐步退避。每轮只处理所选联系人的至多 8 条出站任务，在指定中继最多读取 4 页，不确认其他人的消息。每次预览仅代表本地已到达的页面。空白预览无法证明所有上游都没有新信。重启后可继续补投，默认时效 24 小时。`saved` 表示目的端已签收入箱，仍需另行确认是否阅读或执行。
 

@@ -92,21 +92,20 @@ printf '%s' '春季展览' | ./vault recall --profile mini --brief
 ./vault pair --profile bob --as green < "$HOME/.memory-vault/v2/handoff/blue.invite"
 ```
 
-确认两端均显示 `paired` 后，移除临时邀请文件，再分别在原终端启动信箱。
+确认两端均显示 `paired` 后，移除临时邀请文件。先启动 B 并输入 `{"receive":true}`。等到返回空信箱后，保持 B 运行，再启动 A。
 
-```sh
-# 终端 A
-./vault agent --profile alice --chat blue
-# 终端 B
-./vault agent --profile bob --chat green
-```
+| 顺序 | 启动命令 | 第一次输入 |
+|---|---|---|
+| 终端 B | `./vault agent --profile bob --chat green` | `{"receive":true}` |
+| 终端 A | `./vault agent --profile alice --chat blue` | `{"send":"样品到了"}` |
 
-A 输入 `{"send":"样品到了"}`，B 输入 `{"receive":true}`。每端只开放所选联系人的文本收发。`queued` 表示本地排队，`stored` 表示中继报告暂存，`saved` 才表示收件端签名确认入箱。对方离线时保留队列，重新运行发送端继续投递。聊天不会自动写入长期记忆。结束进程后，A 可用 `./vault unpair --profile alice --as blue` 撤销本地授权。
+B 再输入 `{"receive":true}` 查看“样品到了”。每端只开放所选联系人的文本收发。`queued` 表示本地排队，`stored` 表示中继报告暂存，`saved` 才表示收件端签名确认入箱。若还在排队，保持双方在线等待自动补投，不要另发一封。聊天不会自动写入长期记忆。结束进程后，A 可用 `./vault unpair --profile alice --as blue` 撤销本地授权。
 
 同机配对默认仅回环地址。跨设备显式选网络范围。两端都在 NAT 后且无法入站时，可通过共同授权的可达中继配对和收发，无需打开入站端口。没有默认中继或自动打洞。用 `python3 examples/relay.py ./vault` 可以在本机复现中继暂存、重启和签收。见[配对与续约](docs/OPERATIONS.md#通信)和 [NAT 接入](docs/OPERATIONS.md#nat)。
 
 ## 怎么验证
 
+- [两个可选宿主示例](examples/README.md)演示只给模型一个核准字段，以及一个中继停机后如何收信。它们使用标准库，在本页的源码树中运行，支持已发布的 v2 程序。
 - [0.5B 模型实验](examples/small-model/README.md)公开合成题、原始回答和可选的离线推理步骤。13 道题里，宿主与模型合计答对 11 道，2 道因候选不唯一退回复核。自由选择工具仍会出错，敏感操作应由宿主指定。
 - [受限宿主实验](docs/evidence/restricted.json)用单核、16 个文件描述符、禁止新建套接字的 Linux 进程，完成 288 次写入和 1,152 次查询。四次只读写入尝试都被拒绝。[复现脚本](scripts/restricted.py)只用临时模拟数据。
 - [跨会话续做](examples/continuation.py)用 12 种组合独立检查当前事实和授权。运行 `python3 examples/continuation.py ./vault --peer` 可先在本机加密转交记录、批准导入，再重启接收端。取消任务后即使旧事实仍然成立，也不应继续执行。

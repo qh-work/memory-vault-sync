@@ -13,12 +13,12 @@ Use only the host's available Memory Vault tools. Stop on errors or missing perm
 
 Call `recall` with a short query such as `{"query":"Iris exhibit"}`.
 
-- Brief mode gives a candidate in `text` on `evidence`. On `missing` report no match. On `review` ask for current evidence.
+- Brief mode gives a candidate in `text` on `evidence`. Match the subject, requested field and units. A deadline cannot answer a budget question. On `missing` report no match. On `review` ask for current evidence.
 - For `hits`, check the source. If results disagree or show `check`, `conflict`, `partial` or `truncated`, verify before answering. Never fill a gap with an old value.
 
 ## Record a change
 
-Save only requested, low-risk facts. Reuse the exact `topic` for the same decision. For example, an approved cancellation could use `remember` with `{"topic":"iris-exhibit","text":"Iris exhibit cancelled."}`. Confirm `saved` before reporting success.
+Save only requested, low-risk facts. A change requires the original `topic`. If `remember` lacks this parameter, stop. Omitting it would create a separate note. For an approved cancellation, use the matching topic, e.g. `{"topic":"iris-exhibit","text":"Iris exhibit cancelled."}`. Confirm `saved` before reporting success.
 
 ## Exchange text
 
