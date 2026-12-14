@@ -23,6 +23,8 @@ type Server struct {
 	Send      bool
 	Online    bool
 	Brief     bool
+	// Set only on an individual request's shallow copy by the MCP adapter.
+	perRequest bool
 }
 
 type Request struct {

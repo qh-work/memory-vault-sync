@@ -81,9 +81,17 @@ func (v *Vault) saveNote(text string, labels Labels, request string, view *Topic
 		}
 		request = p.Digest(append([]byte("agent-alias/1\x00"), raw...))
 	}
-	var saved string
+	var revision string
 	err := v.db.Update(func(tx *s.Tx) error {
 		key := topicKey(tx, labels.Topic)
+		var gen string
+		if view != nil && labels.Topic != "" {
+			var err error
+			gen, err = generation(tx)
+			if err != nil {
+				return err
+			}
+		}
 		put := func() (string, error) {
 			var links Links
 			var head topicHead
@@ -96,7 +104,7 @@ func (v *Vault) saveNote(text string, labels Labels, request string, view *Topic
 				}
 				// Compare the exact record, including across A -> B -> A.
 				// Do this under the same write lock as the replacement.
-				if view != nil && view.current(labels.Topic) != head.ID {
+				if view != nil && view.current(labels.Topic) != topicRevision(tx, gen, head.ID) {
 					return "", p.ErrConflict
 				}
 				if ok {
@@ -147,30 +155,35 @@ func (v *Vault) saveNote(text string, labels Labels, request string, view *Topic
 			}
 			return r.ID, nil
 		}
+		var id string
+		var err error
 		if request == "" {
-			var err error
-			saved, err = put()
-			return err
+			id, err = put()
+		} else {
+			id, err = once(tx, "compact", request, args, put)
 		}
-		id, err := once(tx, "compact", request, args, put)
 		if err != nil {
 			return err
 		}
-		g, err := relation(tx, id)
-		if err != nil {
-			return err
+		if request != "" {
+			g, err := relation(tx, id)
+			if err != nil {
+				return err
+			}
+			if g.Forgotten {
+				return p.ErrMissing
+			}
+			if g.ReplacedBy != "" {
+				return p.ErrConflict
+			}
 		}
-		if g.Forgotten {
-			return p.ErrMissing
+		if view != nil && labels.Topic != "" {
+			revision = topicRevision(tx, gen, id)
 		}
-		if g.ReplacedBy != "" {
-			return p.ErrConflict
-		}
-		saved = id
 		return nil
 	})
-	if err == nil && view != nil && labels.Topic != "" {
-		view.track(labels.Topic, saved)
+	if err == nil && revision != "" {
+		view.track(labels.Topic, revision)
 	}
 	return err
 }

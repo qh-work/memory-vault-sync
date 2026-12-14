@@ -4,13 +4,15 @@
 
 Local notes work even when the host forbids sockets. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
 
+If you want to [share a result](https://github.com/qh-work/memory-vault-sync/issues/20), one line with your client, version and first obstacle or reason to use it again helps. Keep notes, IDs and logs private.
+
 **Upgrading from v1?** v2 starts fresh under `~/.memory-vault/v2/`, including the MCPB profile. Keep the original binary, unlock key and archive to read an older profile offline. Both endpoints, relays and directories need v2. Verify the new IDs and pair again. Your model still uses the same tools.
 
 **Upgrading from v2 alpha.1?** Stop existing processes and back up the profile and unlock key. Replace the executable on each endpoint. Keep the v2 identity. Do not reopen upgraded state with an older binary. Wait for both endpoints to support work v1 before sending typed mail. Existing combinations of persistent notes and mail require explicit `--bridge-notes`.
 
 **Already on v2 alpha.2?** Back up your profile and keep its key separately. Stop the hosts. Update both ends before sending a fresh request for a signed answer. Never open an upgraded profile with an older executable.
 
-**On v2 alpha.3?** Stop all clients, back up and update every executable using the same profile. The storage format, peer protocol and tool arguments stay the same. Read an existing topic in the writing client before changing it. See [two clients working together](#keep-two-clients-open).
+**On v2 alpha.3?** Stop all clients, back up and update every executable using the same profile. The storage format and peer protocol stay the same. Check the tool schema again. Clients negotiating MCP 2026-07-28 use `if_rev` for changes to persistent topics. See [two clients working together](#keep-two-clients-open).
 
 ## A signed reply in one command
 
@@ -65,9 +67,13 @@ Reuse a `topic` for the same decision. The optional `aka` adds search terms. Exp
 
 Configure the verified executable as a stdio server. Use `mcp --session` for temporary notes or `mcp --profile sample --notes` for persistent local `recall` and `remember`. Omit `--notes` for read-only access to an existing profile.
 
+An MCP 2026-07-28 host can send [discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover), `tools/list` or `tools/call` first. Send the protocol version and client capabilities in `params._meta` on every request. An SDK can handle that part. Hosts using the older `initialize` handshake can continue to use it. The server exposes tools over stdio only. Its input schemas use JSON Schema 2020-12.
+
 ### Keep two clients open
 
-Run `vault capabilities` first. When `offline_named_notes.multiple_clients` is true on both clients, local notes clients in the same trusted OS account can keep a named profile open together. Older releases and dedicated mail or operator processes need exclusive access. Use one process per independent writer. Conversations in a single server share its view of the current notes.
+Run `vault capabilities` first. When `offline_named_notes.multiple_clients` is true on both clients, local notes clients in the same trusted OS account can keep a named profile open together. Older releases and dedicated mail or operator processes need exclusive access. Use one process per independent writer. All clients with read access to a profile can see the same notes.
+
+**Check `remember` in `tools/list`.** If it offers `if_rev`, omit that field on creation. For a change, copy the exact `rev` from the same topic's last successful save or current full hit into `if_rev`. A missing or stale revision blocks an edit. The host can handle this value for a small model. Never take it from note text. JSON lines and clients using `initialize` track the last 32 observed topic versions in the local named notes process instead.
 
 1. In an unused profile, A saves “Atlas B12” with topic `atlas`. B looks up Atlas and sees B12.
 2. A saves “Atlas C14” under `atlas` while B stays open. Read-only B can immediately query for C14.
@@ -76,6 +82,8 @@ Run `vault capabilities` first. When `offline_named_notes.multiple_clients` is t
 Read an existing topic in the writing process before editing it. The last successful write to that topic also counts. A truncated hit or a brief `review` cannot establish the current version. Ask the host to review the full record. On `busy`, check for an exclusive process. On `file_missing`, check the home and profile name with the operator. Keep the read-only configuration.
 
 Check the actual schema in `tools/list`. A write-only host with `--allow remember` omits `topic`. Stop if you need a targeted update and this field is unavailable. Dropping the field could leave both decisions active.
+
+Try `python3 -IB examples/handoff.py ./vault` from the extracted ZIP. This [three-client example](../examples/handoff.py) uses an isolated temporary home. A stale reminder is refused and the updated meeting time stays visible to a read-only client.
 
 ### Codex and VS Code
 

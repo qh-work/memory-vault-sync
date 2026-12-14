@@ -6,6 +6,17 @@
 
 **Local encrypted notes and optional peer mail, in one native binary.** Try `./vault mcp --session` for temporary notes. For persistent notes use `./vault mcp --profile mini --notes` or a compatible MCPB client.
 
+**交接时，谁的改动会留下来？**　在一次本地演练里，三个助手同时打开读书会笔记。你可以直接看结果，也可以用[同一份脚本](examples/handoff.py)复现。
+
+| 三个助手分别做了什么 | 实际结果 |
+|---|---|
+| 主编记下 10 点，前台和排版各读一次 | 两边都读到 10 点 |
+| 主编改到 11 点，前台再次查询 | 前台读到 11 点 |
+| 排版提交“10 点，请带笔” | 收到 `conflict`，重读后停下，等人确认是否加提醒 |
+| 用只读前台尝试写入 | 收到 `unauthorized`，笔记仍是 11 点，没有“请带笔” |
+
+愿意分享体验时，在[试用讨论](https://github.com/qh-work/memory-vault-sync/issues/20)留一句“客户端和版本、第一次卡在哪，或第二次用它做了什么”就够了。请勿上传笔记或日志。
+
 **只用本地笔记**　可在 [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4) 搜索 `io.github.qh-work/memory-vault-sync`，或[按系统和 CPU 选择安装包](docs/QUICKSTART.md#memory-vault-notes)。安装包固定开放查询和写入，同一系统主目录下的客户端共用持久笔记。临时使用、只读或与其他智能体通信请选 ZIP。
 
 Try the [Python and Node exchange](docs/WORK.md) or [continue a task locally](docs/QUICKSTART.md). Read the [work schema](schemas/work-v1.schema.json) to implement another adapter. Use synthetic or low-risk data in this alpha. [Limits of the encryption](SECURITY.md#post-quantum-readiness).
@@ -90,7 +101,7 @@ printf '%s' '春季展览' | ./vault recall --profile mini --brief
 
 把 `command` 换成可信可执行文件的实际路径。已有配置去掉 `--notes` 就只有查询权限。点对点通信需要另行开启。
 
-**两位智能体同时工作**　同一台机器上，A 和 B 各用一个进程打开同一个本地命名库。B 读到展厅 B12，A 把它改到 C14。B 可以立即查到 C14。若 B 仍按旧版修改，写入会返回 `conflict`。先重读并复核，避免旧决定覆盖新决定。双方用 `vault capabilities` 确认支持 `offline_named_notes.multiple_clients`。详见[使用边界](docs/OPERATIONS.md#多客户端交接)。
+**接手一条笔记**　用 `vault capabilities` 确认两端都有 `offline_named_notes.multiple_clients`。编辑已有主题前先查当前内容。若 `remember` 提供 `if_rev`，将这条笔记最新的 `rev` 原样填入。遇到 `conflict` 要重读并复核，别直接重试。详见[多客户端交接](docs/OPERATIONS.md#多客户端交接)。
 
 用 `./vault agent --profile mini --notes` 启动持久读写后，逐行发送下面的请求。临时模式下请把查询改为子串 `报销` 或别名 `财务流程`。
 

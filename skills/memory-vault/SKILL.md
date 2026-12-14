@@ -22,7 +22,7 @@ Check the tool description first. A temporary session keeps up to 16 entries, ea
 
 Save only requested, low-risk facts. A change requires the original `topic`. If `remember` lacks this parameter, stop. Omitting it would create a separate note. First recall the current entry in the writing client unless you just saved it. On `conflict`, read again and reconsider the change. Never retry blindly. Ask the host to review truncated or withheld entries.
 
-For an approved cancellation, use the matching topic, e.g. `{"topic":"iris-exhibit","text":"Iris exhibit cancelled."}`. Confirm `saved` before reporting success.
+When `remember` offers `if_rev`, omit it on creation. For an edit or approved cancellation, copy the matching topic's latest `rev` from a full hit or a successful save into `if_rev`. If it is missing, ask the host to review. Confirm `saved` before reporting success.
 
 ## Exchange text
 

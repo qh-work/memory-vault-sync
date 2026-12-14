@@ -2,11 +2,38 @@ package vault
 
 import (
 	"fmt"
+	"path/filepath"
 	"sync"
 	"testing"
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
+	s "github.com/qh-work/memory-vault-sync/internal/store"
 )
+
+func TestExplicitRevisionInvalidatedByRestore(t *testing.T) {
+	a := world().node(t)
+	label := Labels{Topic: "hall"}
+	before, err := a.SaveRevision("Room B12", label, "")
+	check(t, err)
+	if len(before) != 22 || oneHit(t, a, "hall").Revision() != before {
+		t.Fatal("missing revision")
+	}
+	archive := filepath.Join(t.TempDir(), "save", "vault.bak")
+	check(t, a.db.Backup(archive))
+	check(t, a.db.Close())
+	a.path = filepath.Join(t.TempDir(), "restore", "vault.db")
+	_, err = s.Restore(a.path, archive, a.key)
+	check(t, err)
+	a.open(t, false)
+	after := oneHit(t, a, "hall").Revision()
+	if len(after) != 22 || before == after {
+		t.Fatal("revision valid across restore")
+	}
+	_, err = a.SaveRevision("Room C14", label, before)
+	want(t, err, p.ErrConflict)
+	_, err = a.SaveRevision("Room C14", label, after)
+	check(t, err)
+}
 
 func TestViewMatchesOneRecordEvenAfterAnEquivalentCorrection(t *testing.T) {
 	a := world().node(t)

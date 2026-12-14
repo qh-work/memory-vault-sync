@@ -12,6 +12,8 @@ Run `python3 -B examples/answer.py ./vault` to check two reports with the same t
 
 ## Let another client take over offline
 
+Run `python3 -IB examples/handoff.py ./vault` for [three clients in one temporary home](handoff.py). An editor moves a reading club from 10 to 11. A stale draft adds a reminder to the old time, hits `conflict` and stops. The read-only desk still sees 11 and no reminder. This uses the JSON lines interface and needs no sockets.
+
 The [two-client handoff](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts#hand-off-a-revised-decision-offline) changes a meeting room, closes the writer, then opens the same test profile in another MCP client. The reader sees only the new room. A read-only client can do this too. An empty system home returns no entries.
 
 ## Match two replies across hosts

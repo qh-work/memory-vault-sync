@@ -39,6 +39,7 @@ type Evidence struct {
 	State      string `json:"state"`
 	ReplacedBy string `json:"replaced_by,omitempty"`
 	Local      bool   `json:"local"`
+	revision   string
 }
 type posting struct {
 	ID     string
@@ -206,6 +207,12 @@ func (v *Vault) evidence(tx *s.Tx, id string) (Evidence, error) {
 	}
 	if conflict {
 		e.State = "conflicted"
+	} else if e.Local && e.Topic != "" {
+		gen, err := generation(tx)
+		if err != nil {
+			return Evidence{}, err
+		}
+		e.revision = topicRevision(tx, gen, id)
 	}
 	return e, nil
 }

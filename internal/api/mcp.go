@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"slices"
 	"strings"
+	"time"
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
 )
@@ -13,6 +14,7 @@ type mcpSession struct {
 	server  *Server
 	version string
 	ready   bool
+	limit   callBudget
 }
 type rpc struct {
 	Protocol string         `json:"jsonrpc"`
@@ -36,7 +38,9 @@ func (s *Server) instructions() string {
 		text += " Save only approved facts, never secrets."
 		if s.allowsAgent("recall") {
 			text += " Reuse the same topic for changes or cancellations."
-			if s.Notes != nil {
+			if s.revisions() {
+				text += " For an existing topic, pass its latest rev as if_rev. On conflict, recall and reconsider. If rev is hidden, stop."
+			} else if s.Notes != nil {
 				text += " On conflict, read again and reconsider. If the entry is truncated or withheld, stop for host review."
 			}
 		}
@@ -78,7 +82,10 @@ func (s *Server) tools() []object {
 	if s.allowsAgent("recall") {
 		fields["topic"] = text
 		desc = "Reuse topic to update. aka adds search terms."
-		if s.Notes != nil {
+		if s.revisions() {
+			desc = "For updates pass the topic's latest rev as if_rev. Omit on creation. aka adds search terms."
+			fields["if_rev"] = text
+		} else if s.Notes != nil {
 			desc = "Read an existing topic before changing it. Reuse topic to update. aka adds search terms."
 		}
 	}
@@ -111,12 +118,62 @@ func (s *Server) tools() []object {
 	return tools
 }
 
+const (
+	mcpVersion = "2026-07-28"
+	mcpPrefix  = "io.modelcontextprotocol/"
+)
+
+// One budget per stdio host, independent of client-supplied identifiers.
+// Allow short bursts, then refill one tool invocation every 10 ms.
+type callBudget struct{ next time.Time }
+
+func (b *callBudget) take(now time.Time) bool {
+	const step = 10 * time.Millisecond
+	// Reserve a full interval for this call, including on partial refill.
+	if b.next.Sub(now) > (128-1)*step {
+		return false
+	}
+	if b.next.Before(now) {
+		b.next = now
+	}
+	b.next = b.next.Add(step)
+	return true
+}
+
+// Legacy applications may set unrelated _meta properties. Reserved modern
+// request fields always opt into full validation, even after initialize.
+// No reported capability or client identity is used to make policy decisions.
+func requestVersion(raw jsontext.Value, required bool) (string, error) {
+	var meta map[string]jsontext.Value
+	if raw != nil && (raw.Kind() != jsontext.KindBeginObject || p.Decode(raw, &meta) != nil) {
+		return "", p.ErrInvalid
+	}
+	version := meta[mcpPrefix+"protocolVersion"]
+	caps := meta[mcpPrefix+"clientCapabilities"]
+	info := meta[mcpPrefix+"clientInfo"]
+	if !required && version == nil && caps == nil && info == nil {
+		return "", nil
+	}
+	var name string
+	if p.Decode(version, &name) != nil || name == "" || caps.Kind() != jsontext.KindBeginObject {
+		return "", p.ErrInvalid
+	}
+	if info != nil {
+		var fields map[string]jsontext.Value
+		if p.Decode(info, &fields) != nil || fields["name"].Kind() != jsontext.KindString ||
+			fields["version"].Kind() != jsontext.KindString {
+			return "", p.ErrInvalid
+		}
+	}
+	return name, nil
+}
+
 // Only tools explicitly advertised above can be dispatched. No trust, import,
 // file, process, management, deployment or arbitrary network tools exist here.
 func (m *mcpSession) call(ctx context.Context, line []byte) any {
 	var req rpc
 	var id any
-	fail := func(code int, message string) any {
+	fail := func(code int, message string) object {
 		return object{"jsonrpc": "2.0", "id": id, "error": object{"code": code, "message": message}}
 	}
 	if err := p.Decode(line, &req); err != nil {
@@ -131,53 +188,99 @@ func (m *mcpSession) call(ctx context.Context, line []byte) any {
 		}
 		return nil
 	}
-	if len(req.ID) > 128 || req.ID.Kind() != jsontext.KindString && req.ID.Kind() != jsontext.KindNumber {
+	if mcpRequestID(req.ID) == "" {
 		return fail(-32600, "Invalid request ID")
 	}
 	id = req.ID
-	reply := func(result any) any { return object{"jsonrpc": "2.0", "id": id, "result": result} }
-	switch req.Method {
-	case "initialize":
-		var args struct {
-			Version      string         `json:"protocolVersion"`
-			Capabilities jsontext.Value `json:"capabilities"`
-			Client       jsontext.Value `json:"clientInfo"`
-			Meta         jsontext.Value `json:"_meta,omitempty"`
-		}
-		if m.version != "" || p.Decode(req.Params, &args) != nil || args.Version == "" {
-			return fail(-32602, "Invalid initialization")
-		}
-		versions := []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
-		m.version = args.Version
-		if !slices.Contains(versions, args.Version) {
-			m.version = versions[0]
-		}
-		return reply(object{"protocolVersion": m.version, "capabilities": object{"tools": object{}},
-			"serverInfo":   object{"name": "memory-vault", "version": p.Version},
-			"instructions": m.server.instructions()})
-	case "ping":
-		return reply(object{})
+	var params map[string]jsontext.Value
+	if req.Params != nil && (req.Params.Kind() != jsontext.KindBeginObject || p.Decode(req.Params, &params) != nil) {
+		return fail(-32602, "Invalid parameters")
 	}
-	if !m.ready {
-		return fail(-32002, "Not initialized")
+	required := req.Method == "server/discover" ||
+		(!m.ready && m.version == "" && req.Method != "initialize" && req.Method != "ping")
+	version, err := requestVersion(params["_meta"], required)
+	if err != nil {
+		return fail(-32602, "Invalid MCP request metadata")
+	}
+	if version != "" && version != mcpVersion {
+		out := fail(-32022, "Unsupported protocol version")
+		out["error"].(object)["data"] = object{"supported": []string{mcpVersion}, "requested": version}
+		return out
+	}
+	endpoint := *m.server
+	endpoint.perRequest = version == mcpVersion
+	info := object{"name": "memory-vault", "version": p.Version}
+	reply := func(result object) any {
+		if endpoint.perRequest {
+			result["resultType"] = "complete"
+			result["_meta"] = object{mcpPrefix + "serverInfo": info}
+			if req.Method == "server/discover" || req.Method == "tools/list" {
+				result["cacheScope"], result["ttlMs"] = "private", 0
+			}
+		}
+		return object{"jsonrpc": "2.0", "id": id, "result": result}
+	}
+	if !endpoint.perRequest {
+		switch req.Method {
+		case "initialize":
+			var args struct {
+				Version      string         `json:"protocolVersion"`
+				Capabilities jsontext.Value `json:"capabilities"`
+				Client       jsontext.Value `json:"clientInfo"`
+				Meta         jsontext.Value `json:"_meta,omitempty"`
+			}
+			if m.version != "" || p.Decode(req.Params, &args) != nil || args.Version == "" {
+				return fail(-32602, "Invalid initialization")
+			}
+			versions := []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
+			m.version = args.Version
+			if !slices.Contains(versions, args.Version) {
+				m.version = versions[0]
+			}
+			return reply(object{"protocolVersion": m.version, "capabilities": object{"tools": object{}},
+				"serverInfo": info, "instructions": endpoint.instructions()})
+		case "ping":
+			return reply(object{})
+		}
+		if !m.ready {
+			return fail(-32002, "Not initialized")
+		}
 	}
 	switch req.Method {
+	case "server/discover":
+		if len(params) != 1 {
+			return fail(-32602, "Invalid discovery parameters")
+		}
+		return reply(object{"supportedVersions": []string{mcpVersion}, "capabilities": object{"tools": object{}},
+			"instructions": endpoint.instructions()})
 	case "tools/list":
-		return reply(object{"tools": m.server.tools()})
+		// The entire host allowlist fits on one page. We never issue cursors.
+		if endpoint.perRequest && len(params) != 1 {
+			return fail(-32602, "Invalid list parameters")
+		}
+		return reply(object{"tools": endpoint.tools()})
 	case "tools/call":
 		var a struct {
 			Name      string         `json:"name"`
 			Arguments jsontext.Value `json:"arguments,omitempty"`
 			Meta      jsontext.Value `json:"_meta,omitempty"`
 		}
-		if p.Decode(req.Params, &a) != nil || strings.TrimSpace(a.Name) == "" {
+		if p.Decode(req.Params, &a) != nil || strings.TrimSpace(a.Name) == "" ||
+			a.Arguments != nil && a.Arguments.Kind() != jsontext.KindBeginObject {
 			return fail(-32602, "Invalid tool arguments")
 		}
-		if !slices.ContainsFunc(m.server.tools(), func(item object) bool { return item["name"] == a.Name }) {
+		if !slices.ContainsFunc(endpoint.tools(), func(item object) bool { return item["name"] == a.Name }) {
 			return fail(-32602, "Unknown tool")
 		}
-		r := m.server.agentCall(ctx, a.Name, a.Arguments, true)
-		_, failed := r.(Response)
+		var r any = failure(p.ErrBusy)
+		if m.limit.take(time.Now()) {
+			r = endpoint.agentCall(ctx, a.Name, a.Arguments, true)
+		}
+		fault, failed := r.(Response)
+		if failed && endpoint.revisions() && a.Name == "remember" && fault.Error == p.Code(p.ErrConflict) {
+			r = object{"ok": false, "error": fault.Error, "authority": fault.Authority,
+				"next": "Recall the topic and reconsider. Only use its current rev as if_rev. Stop if unavailable."}
+		}
 		raw, err := p.Encode(r)
 		if err != nil {
 			return fail(-32603, "Encoding failed")

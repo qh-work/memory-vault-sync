@@ -12,9 +12,14 @@
     "persistent": true,
     "shared_within_system_home": true
   },
+  "mcp_stdio": {
+    "per_request": "2026-07-28",
+    "initialize": "2025-11-25",
+    "per_request_persistent_update": "if_rev"
+  },
   "offline_named_notes": {
     "multiple_clients": true,
-    "topic_update": "read_or_write_current_in_this_process"
+    "agent_or_legacy_topic_update": "read_or_write_current_in_this_process"
   },
   "host_examples": {
     "capabilities_args": ["capabilities"],

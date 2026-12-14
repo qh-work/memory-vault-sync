@@ -24,7 +24,7 @@ npm ci --ignore-scripts --no-audit --no-fund
 .venv/bin/python -IB handoff.py /path/to/vault
 ```
 
-The [writer](handoff.py) saves two versions of the same topic and exits. The [reader](reader.mjs) starts a fresh process without receiving the conversation. The hosts have the same protected system home for each handoff. All profiles are temporary.
+The [writer](handoff.py) saves two versions of the same topic and exits. When the tool offers `if_rev`, the Python host passes the first save's `rev` with the correction. A conflict stops the example. The [reader](reader.mjs) starts a fresh process without receiving the conversation. The hosts have the same protected system home for each handoff. All profiles are temporary.
 
 | Reader | Expected tools | Active result |
 |---|---|---|

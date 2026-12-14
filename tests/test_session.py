@@ -34,6 +34,8 @@ class Session(unittest.TestCase):
         data = json.loads((ROOT / ".well-known" / "agent-memory.json").read_bytes())
         self.assertEqual((caps["version"], caps["protocol"]), (data["version"], data["protocol"]))
         self.assertEqual(caps["default_tools"], data["agent"]["default_tools"])
+        self.assertEqual(caps["mcp_stdio"], data["mcp_stdio"])
+        self.assertEqual(caps["mcp_stdio"]["per_request"], "2026-07-28")
         self.assertEqual(caps["offline_named_notes"], data["offline_named_notes"])
         self.assertTrue(caps["offline_named_notes"]["multiple_clients"])
         for field in ("v", "agent_send", "memory_hints", "reply_by_ref", "auto_execute", "signed_answer"):

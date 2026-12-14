@@ -12,8 +12,11 @@ import (
 func Capabilities() any {
 	return object{
 		"version": p.Version, "protocol": p.ALPN, "default_tools": []string{"recall"},
+		"mcp_stdio": object{
+			"per_request": mcpVersion, "initialize": "2025-11-25", "per_request_persistent_update": "if_rev",
+		},
 		"offline_named_notes": object{
-			"multiple_clients": true, "topic_update": "read_or_write_current_in_this_process",
+			"multiple_clients": true, "agent_or_legacy_topic_update": "read_or_write_current_in_this_process",
 		},
 		"session": object{
 			"max_notes": sessionLimit, "ttl_seconds": int(sessionTTL / time.Second),

@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -37,14 +38,26 @@ async def handoff(binary, node):
                           env=env(home), cwd=home)
             async with MCPServerStdio(params=params, client_session_timeout_seconds=15,
                                       max_retry_attempts=0) as writer:
-                tools = sorted(t.name for t in await writer.list_tools())
-                check(tools == ["recall", "remember"], "unexpected grant")
+                tools = {t.name: t for t in await writer.list_tools()}
+                check(sorted(tools) == ["recall", "remember"], "unexpected grant")
+                fields = tools["remember"].input_schema["properties"]
+                check("topic" in fields, "cannot target a correction")
+                revision = None
                 for room in ("B12", "C14"):
-                    reply = await writer.call_tool("remember", {"topic": "atlas", "text": "Atlas room " + room})
+                    args = {"topic": "atlas", "text": "Atlas room " + room}
+                    if revision is not None:
+                        args["if_rev"] = revision
+                    reply = await writer.call_tool("remember", args)
                     check(not reply.is_error and len(reply.content) == 1 and reply.content[0].type == "text",
                           "tool failed")
                     saved = json.loads(reply.content[0].text)
                     check(saved.get("ok") is True and saved.get("saved") is True, "write failed")
+                    if "if_rev" in fields:
+                        # Carry the version of this decision. Never silently
+                        # substitute a newer hit after a competing edit.
+                        revision = saved.get("rev")
+                        check(isinstance(revision, str) and re.fullmatch(r"[\w-]{22}", revision, re.ASCII),
+                              "missing topic revision")
 
             # Close the writer before the independent client opens this profile.
             results[profile] = read(home, profile, "notes" if profile == "mcpb-notes" else "read")

@@ -23,7 +23,7 @@ PLATFORMS = tuple(f"{os_name}-{arch}" for os_name in ("linux", "darwin", "window
 NOTICES = ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt")
 FILES = (
     "llms.txt", ".well-known/agent-memory.json", "docs/QUICKSTART.md", "skills/memory-vault/SKILL.md",
-    "examples/README.md", "examples/fields.py", "examples/two_relay.py", "examples/continuation.py",
+    "examples/README.md", "examples/fields.py", "examples/two_relay.py", "examples/continuation.py", "examples/handoff.py",
     "examples/small-model/README.md", "examples/small-model/check.py",
     "examples/small-model/heldout_domain.py", "examples/small-model/measurement.json",
     "examples/small-model/model.py", "examples/small-model/repeats.json",

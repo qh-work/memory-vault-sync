@@ -19,7 +19,10 @@ For JSON lines replace `mcp` with `agent`. Both create a missing profile.
 On an existing profile, omit `--notes` for recall only.
 If capabilities.offline_named_notes.multiple_clients is true, local note clients
 can stay open together. Give each independent writer its own stdio process.
-Read the current topic in that process before editing. On conflict, read again
+Read the current topic in that process before editing. MCP 2026-07-28 supports
+direct calls. If remember offers if_rev, omit it on creation. For an edit, copy
+the same topic's current rev from recall or a successful save into if_rev.
+Stop if that revision is unavailable. On conflict, read again
 and reassess. Stop on a truncated or withheld entry. Never retry a stale edit blindly.
 
 For text-only models the host pipes a query into `./vault recall --profile mini --brief`
@@ -52,6 +55,7 @@ For a disposable peer trial run `./vault demo --answer` on loopback. The [signed
 
 ## Optional
 
+- [First use and repeat use](https://github.com/qh-work/memory-vault-sync/issues/20) — Public discussion. Get authorization before posting. Keep data and logs private.
 - [Small-model trial](https://github.com/qh-work/memory-vault-sync/tree/v2.0.0-alpha.4/examples/small-model)
 - [Encrypted restart exercise](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.4/examples/continuation.py)
 - [Threat model](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/SECURITY.md)
