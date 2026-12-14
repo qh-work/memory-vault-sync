@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.0.0-alpha.5
 
 **If you parse stderr from `vault verify-answer`, update your matcher.** For
 an otherwise valid answer with only `answer.as_of` removed, stderr changes
@@ -14,6 +14,8 @@ diagnostic says nothing about the truth of the claim or validity of other fields
   It checks the downloaded package on this device, prepares client settings
   and shows how to switch to read-only access. A separate reader leaves
   existing writers enabled.
+- Check the detached Sigstore bundle for `SHA256SUMS` before trusting
+  the page and downloads. Native extensions remain unsigned.
 - Hosts that start a fresh process per call can use `recall --for-edit` with
   an exact topic and `remember --if-rev` to refuse stale edits. Use
   `--if-rev new` only for creation. Plain single-writer commands remain available.

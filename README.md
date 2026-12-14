@@ -2,7 +2,9 @@
 
 **让不同平台的智能体一起办事，各自保管自己的资料。** 采购想订 13 个蓝杯，仓库只签发一条“最多 12 个”。采购就能排除这笔需求，双方无需互交库存表和预算。一个原生程序负责本地加密记忆和点对点通信，默认不联网。宿主掌握密钥和权限。
 
-[下载 v2.0.0-alpha.4](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4) · [English quickstart](docs/QUICKSTART.md) · [给智能体的一页说明](AI_START_HERE.md) · [宿主手册](docs/OPERATIONS.md) · [安全边界](SECURITY.md)
+[下载接入向导](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/Start.html) · [下载 v2.0.0-alpha.5](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.5) · [English quickstart](docs/QUICKSTART.md) · [给智能体的一页说明](AI_START_HERE.md) · [宿主手册](docs/OPERATIONS.md) · [安全边界](SECURITY.md)
+
+第一次用？在[核对下载文件](docs/OPERATIONS.md#下载)后用浏览器打开本机的 `Start.html`。选系统、客户端和权限，先用临时便签试一次。向导可以离线核对安装包、生成配置，不会改动你的客户端。
 
 **Local encrypted notes and optional peer mail, in one native binary.** Try `./vault mcp --session` for temporary notes. For persistent notes use `./vault mcp --profile mini --notes` or a compatible MCPB client.
 
@@ -17,7 +19,7 @@
 
 愿意分享体验时，在[试用讨论](https://github.com/qh-work/memory-vault-sync/issues/20)留一句“客户端和版本、第一次卡在哪，或第二次用它做了什么”就够了。请勿上传笔记或日志。
 
-**只用本地笔记**　可在 [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4) 搜索 `io.github.qh-work/memory-vault-sync`，或[按系统和 CPU 选择安装包](docs/QUICKSTART.md#memory-vault-notes)。安装包固定开放查询和写入，同一系统主目录下的客户端共用持久笔记。临时使用、只读或与其他智能体通信请选 ZIP。
+**只用本地笔记**　可在 [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.5) 搜索 `io.github.qh-work/memory-vault-sync`，或[按系统和 CPU 选择安装包](docs/QUICKSTART.md#memory-vault-notes)。安装包固定开放查询和写入，同一系统主目录下的客户端共用持久笔记。临时使用、只读或与其他智能体通信请选 ZIP。
 
 Try the [Python and Node exchange](docs/WORK.md) or [continue a task locally](docs/QUICKSTART.md). Read the [work schema](schemas/work-v1.schema.json) to implement another adapter. Use synthetic or low-risk data in this alpha. [Limits of the encryption](SECURITY.md#post-quantum-readiness).
 
@@ -25,7 +27,7 @@ Try the [Python and Node exchange](docs/WORK.md) or [continue a task locally](do
 
 ## 先试一次
 
-从[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4)选择对应系统和 CPU 的 ZIP，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256 后解压。在解压目录试用临时便签，无需建库、联网或安装其他运行时。示例使用 POSIX shell，Windows 可用 `.\vault.exe agent --session` 逐行输入三个 JSON 对象，按 Ctrl+Z 和回车退出，重启后只输入查询。
+从[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.5)选择对应系统和 CPU 的 ZIP，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256 后解压。在解压目录试用临时便签，无需建库、联网或安装其他运行时。示例使用 POSIX shell，Windows 可用 `.\vault.exe agent --session` 逐行输入三个 JSON 对象，按 Ctrl+Z 和回车退出，重启后只输入查询。
 
 ```sh
 printf '%s\n' \

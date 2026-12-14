@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	Version         = "2.0.0-alpha.4"
+	Version         = "2.0.0-alpha.5"
 	ALPN            = "memory-vault/2"
 	MaxFrame        = 1024 * 1024
 	MaxTTL          = 7 * 24 * 3600

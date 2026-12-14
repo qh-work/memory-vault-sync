@@ -36,7 +36,7 @@
 
 ## 下载
 
-从 [v2.0.0-alpha.4](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
+从 [v2.0.0-alpha.5](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.5) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
 
 | 系统 | x86-64 | ARM64 |
 |---|---|---|
@@ -44,15 +44,19 @@
 | macOS | `darwin-amd64` | `darwin-arm64` |
 | Windows | `windows-amd64` | `windows-arm64` |
 
-例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.4-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录。发布附有 `Start.html` 时一并下载，单独提供的签名放在目录外。在对应版本源码中运行完整校验。
+例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.5-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`Start.html`、`manifest.json` 和 `SHA256SUMS` 到一个空目录。把 `SHA256SUMS.sigstore.json` 放在目录外。在对应版本源码中运行完整校验。
+
+**核对下载来源**　此版本附有 `SHA256SUMS` 的独立 Sigstore 签名。按[校验说明](../CONTRIBUTING.md#check-the-signed-checksum-file)核对签发工作流、签名提交、源码提交和文件。签名核对与包内文件检查分两步进行。若组织要求签名，校验失败或缺少凭据就停止。MCPB 本身仍未签名。
+
+**可选向导**　先核对 [Start.html](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/Start.html) 本身，再在本地浏览器中打开。按系统、处理器、客户端和权限生成配置，在本机核对所选包的摘要。向导不检查签名，不运行安装程序。配置中可能含本机路径，请妥善保管。
 
 ### 可选的离线升级
 
 可信宿主可用 Python 3.10+ 标准库运行[升级脚本](../scripts/upgrade.py)。首先独立核准脚本和整包摘要。`APPROVED_SHA256` 由宿主从独立可信渠道取得。下例适用于 Linux x86-64，用实际下载路径替换示例。将安装目录与资料库、密钥、原始解压目录分开。
 
 ```sh
-python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.4-linux-amd64.zip" \
-  --sha256 "$APPROVED_SHA256" --version 2.0.0-alpha.4 --dir "$HOME/vault-bin"
+python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.5-linux-amd64.zip" \
+  --sha256 "$APPROVED_SHA256" --version 2.0.0-alpha.5 --dir "$HOME/vault-bin"
 "$HOME/vault-bin/vault" capabilities
 ```
 
@@ -62,9 +66,9 @@ python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.4-linux
 
 ### MCPB 安装
 
-[官方目录记录](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4)提供六个包的下载地址和 `fileSha256`。可直接[按系统和 CPU 下载](QUICKSTART.md#memory-vault-notes)，再与发布页的 `SHA256SUMS` 交叉核对。目录收录不代表安全审计。
+[官方目录记录](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.5)提供六个包的下载地址和 `fileSha256`。可直接[按系统和 CPU 下载](QUICKSTART.md#memory-vault-notes)，再与发布页的 `SHA256SUMS` 交叉核对。目录收录不代表安全审计。
 
-支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.4-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
+支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.5-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
 
 这些包没有应用商店签名或公证。经允许可参考 [Claude Desktop 自定义扩展说明](https://support.claude.com/zh-CN/articles/10949351)。若不支持 MCPB 且允许启动本地程序，可使用 ZIP 和下方标准输入输出配置。相同系统主目录默认复用同一 `mcpb-notes`。更换安装包不会轮换身份，也不会删除现有数据。不同信任范围请用独立受保护的系统主目录。
 

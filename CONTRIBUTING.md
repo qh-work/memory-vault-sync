@@ -38,7 +38,47 @@ For offline verification of a downloaded release, put exactly the six ZIPs, six 
 
 The standalone `Start.html` is generated only for a full release. Verification reconstructs its contents from the trusted template and the verified downloads without executing JavaScript.
 
-Full verification checks the source version, commit, names, file types, permissions, fixed timestamps, digests and bundled guides and examples against the source. Each MCPB uses the same executable as its matching ZIP and a deterministic MCPB 0.3 manifest. It starts only `mcp --profile mcpb-notes --notes` for local recall and writing. Neither format is signed. Matching checksums alone cannot authenticate the source. Rebuild independently and compare the per-platform `executable_sha256` values in `manifest.json`. Archive bytes also depend on Python and zlib versions.
+Full verification checks the source version, commit, names, file types, permissions, fixed timestamps, digests and bundled guides and examples against the source. Each MCPB uses the same executable as its matching ZIP and a deterministic MCPB 0.3 manifest. It starts only `mcp --profile mcpb-notes --notes` for local recall and writing. Neither format has an embedded signature. Matching checksums alone cannot authenticate the source. Rebuild independently and compare the per-platform `executable_sha256` values in `manifest.json`. Archive bytes also depend on Python and zlib versions.
+
+### Check the signed checksum file
+
+The v2.0.0-alpha.5 release uses a detached Sigstore bundle for `SHA256SUMS`.
+Keep `SHA256SUMS.sigstore.json` beside the 15-file folder, outside it.
+The package verifier above checks the contents of that folder. It does not
+verify the signature. The signature identifies the GitHub Actions workflow
+that signed the list. MCPB extension signatures and operating system code
+signatures are separate and remain absent.
+
+For a host requiring signed downloads, obtain the expected 40-character
+source commit and the separate signing workflow commit from an independently
+trusted source. Inspect the manual workflow at that signing commit. Set
+`SOURCE_SHA` and `STAGE_SHA` to those approved values. In Bash with a trusted
+Cosign 3.1.6, run the following from the approved source checkout. Cosign
+may need network access for its trust roots. Stop on any failure.
+
+```bash
+set -euo pipefail
+[[ ${SOURCE_SHA:?} =~ ^[0-9a-f]{40}$ && ${STAGE_SHA:?} =~ ^[0-9a-f]{40}$ ]]
+repo=qh-work/memory-vault-sync
+ref=refs/heads/stage/v2.0.0-alpha.5
+cosign verify-blob \
+  --bundle dist/SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/$repo/.github/workflows/open-network.yml@$ref" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository "$repo" \
+  --certificate-github-workflow-ref "$ref" \
+  --certificate-github-workflow-trigger workflow_dispatch \
+  --certificate-github-workflow-sha "$STAGE_SHA" \
+  dist/release/SHA256SUMS
+python3 -B scripts/package.py --release --verify-only --out dist/release --expect-commit "$SOURCE_SHA"
+```
+
+For a single package or the setup page, verify the checksum signature
+first. Require exactly one entry for the chosen filename and one for
+`manifest.json`. Check both files against those entries and confirm the
+manifest names this project, release and approved source commit. Verify
+`Start.html` before opening it. Its local package check relies on the
+integrity of the page. It never checks the signing certificate.
 
 ## MCP Registry
 
