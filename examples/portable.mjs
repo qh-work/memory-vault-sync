@@ -39,7 +39,7 @@ try {
   // This buyer may ask exactly these two yes/no questions.
   const allowed = new Map([4, 8].map(n => [`Are ${n} blue mugs available?`, n]));
   const approved = messages.filter(m => m.from === "buyer" && m.intent === "request" &&
-    m.memory === "session" && m.disposition === "review" && !m.truncated &&
+    m.memory === "session" && m.disposition === "review" && !m.withheld && !m.truncated &&
     allowed.has(m.text) && typeof m.ref === "string" && /^[A-Za-z0-9_-]{22}$/.test(m.ref));
   assert.equal(new Set(approved.map(m => m.text)).size, 2);
   assert.equal(new Set(approved.map(m => m.ref)).size, 2);

@@ -53,10 +53,11 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
           go build -trimpath -buildvcs=false -o "vault$ext" ./cmd/vault
           "./vault$ext" demo
+          "./vault$ext" demo --answer
       - name: Test the Python client against independent processes and crash recovery
         run: python -Werror -m unittest discover -v -s tests
       - name: Test the Node client and verify independent signatures
-        run: node --test tests/agent.test.mjs tests/client.test.mjs tests/envelope.test.mjs tests/work-interop.test.mjs tests/capacity.test.mjs
+        run: node --test tests/agent.test.mjs tests/client.test.mjs tests/envelope.test.mjs tests/work-interop.test.mjs tests/answer-interop.test.mjs tests/capacity.test.mjs
       - name: Verify Python and Node hosts over local mail
         shell: bash
         run: |
@@ -65,3 +66,4 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then exe=./vault.exe; fi
           python -B -Werror examples/portable.py "$exe"
           python -B -Werror examples/agreement.py "$exe"
+          python -B -Werror examples/answer.py "$exe"

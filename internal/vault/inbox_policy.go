@@ -92,7 +92,7 @@ func activeSlot(tx *s.Tx, key string, chat *contact, now int64) Delivery {
 		if d.Work.Kind == "request" && m.Request {
 			d.Ref = requestRef(tx, d.ID)
 		} else if d.Work.Kind == "notice" && d.ReplyTo != "" {
-			if outgoingRequest(tx, d.From, d.ReplyTo, gen, m.Epoch, m.Expires, now) != nil {
+			if outgoingRequest(tx, d.From, d.Content, gen, m.Epoch, m.Expires, now) != nil {
 				return hidden
 			}
 			d.Ref = requestRef(tx, d.ReplyTo)
@@ -121,6 +121,7 @@ func activeSlot(tx *s.Tx, key string, chat *contact, now int64) Delivery {
 		}
 	}
 	d.Seq = cursor
+	d.Expires = 0 // Only the operator history exposes request deadlines.
 	return d
 }
 

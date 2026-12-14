@@ -1,15 +1,39 @@
 {
   "name": "Memory Vault",
-  "version": "2.0.0-alpha.2",
+  "version": "2.0.0-alpha.3",
   "protocol": "memory-vault/2",
-  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2",
+  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3",
   "host_examples": {
     "capabilities_args": ["capabilities"],
+    "signed_answer_demo_args": ["demo", "--answer"],
     "temporary_notes_args": ["agent", "--session"],
+    "temporary_mcp_args": ["mcp", "--session"],
     "paired_inbox_args": ["mcp", "--profile", "mini", "--inbox", "blue"],
     "brief_stdin_args": ["recall", "--profile", "mini", "--brief"],
     "mcp_stdio_args": ["mcp", "--profile", "mini", "--notes"],
     "json_lines_args": ["agent", "--profile", "mini", "--notes"]
+  },
+  "session_trial": {
+    "args": ["agent", "--session"],
+    "transport": "stdio-json-lines",
+    "processes": [
+      {
+        "requests": [
+          {"remember": "Atlas B12", "topic": "atlas"},
+          {"remember": "Atlas C14", "topic": "atlas"},
+          {"recall": "Atlas"}
+        ],
+        "expect_fields": [
+          {"ok": true, "scope": "session", "saved": true},
+          {"ok": true, "scope": "session", "saved": true},
+          {"ok": true, "untrusted": true, "hits": [{"from": "session", "text": "Atlas C14", "topic": "atlas"}]}
+        ]
+      },
+      {
+        "requests": [{"recall": "Atlas"}],
+        "expect_fields": [{"ok": true, "scope": "session", "hits": []}]
+      }
+    ]
   },
   "brief_stdin": {
     "requires_existing_profile": true,
@@ -22,7 +46,7 @@
     "default_tools": ["recall"],
     "optional_tools": ["remember", "receive", "send"],
     "presets": {
-      "--session": {"tools": ["recall", "remember"], "network": false, "profile": false, "max_notes": 16, "ttl_seconds": 1800},
+      "--session": {"tools": ["recall", "remember"], "network": false, "profile": false, "match": "substring", "max_notes": 16, "ttl_seconds": 1800},
       "--inbox": {"tools": ["receive"], "network": true, "requires_paired_alias": true},
       "--notes": {"tools": ["recall", "remember"], "network": false},
       "--chat": {"tools": ["receive", "send"], "network": true, "requires_paired_alias": true}
@@ -32,6 +56,7 @@
       "v": 1,
       "agent_send": ["notice", "request"],
       "reply_by_ref": true,
+      "signed_answer": {"v": 1, "admin_op": "answer", "offline": "verify-answer", "model_preview": false},
       "memory_hints": ["session", "review"],
       "auto_execute": false,
       "auto_import": false
@@ -47,6 +72,7 @@
     "work_schema": "../schemas/work-v1.schema.json",
     "cross_host_example": "../examples/portable.py",
     "agreement_example": "../examples/agreement.py",
+    "signed_answer_example": "../examples/answer.py",
     "offline_installer": "../scripts/upgrade.py",
     "restricted_host_trial": "../scripts/restricted.py",
     "small_model_trial": "../examples/small-model/README.md",

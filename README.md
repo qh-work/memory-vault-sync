@@ -1,36 +1,42 @@
 # Memory Vault
 
-**让不同平台的智能体一起办事，各自保管自己的资料。** 例如采购问仓库“蓝杯够四个吗”，仓库只回“够”。采购拿不到库存表，仓库也看不到预算。一个原生程序负责本地加密记忆和点对点通信，默认不联网。宿主掌握密钥和权限。
+**让不同平台的智能体一起办事，各自保管自己的资料。** 采购想订 13 个蓝杯，仓库只签发一条“最多 12 个”。采购就能排除这笔需求，双方无需互交库存表和预算。一个原生程序负责本地加密记忆和点对点通信，默认不联网。宿主掌握密钥和权限。
 
-[下载 v2.0.0-alpha.2](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2) · [English quickstart](docs/QUICKSTART.md) · [给智能体的一页说明](AI_START_HERE.md) · [宿主手册](docs/OPERATIONS.md) · [安全边界](SECURITY.md)
+[下载 v2.0.0-alpha.3](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3) · [English quickstart](docs/QUICKSTART.md) · [给智能体的一页说明](AI_START_HERE.md) · [宿主手册](docs/OPERATIONS.md) · [安全边界](SECURITY.md)
 
-**Local encrypted notes and optional peer mail, in one native binary.** Use a compatible MCPB client or start `vault mcp --profile mini --notes`. A text-only model can work with a single excerpt chosen by its host.
+**Local encrypted notes and optional peer mail, in one native binary.** Try `./vault mcp --session` for temporary notes. For persistent notes use `./vault mcp --profile mini --notes` or a compatible MCPB client.
 
 Try the [Python and Node exchange](docs/WORK.md) or [continue a task locally](docs/QUICKSTART.md). Read the [work schema](schemas/work-v1.schema.json) to implement another adapter. Use synthetic or low-risk data in this alpha. [Limits of the encryption](SECURITY.md#post-quantum-readiness).
 
-**从 alpha.1 升级**　可保留 v2 身份和笔记。双方升级后再用结构化消息。使用新功能后请勿用旧程序打开新库。v1 用户需要新身份并重新配对。详见[升级步骤](docs/OPERATIONS.md#升级到-v2)。
-
-## 一次协作需要共享多少
-
-| 情况 | 两端会做什么 |
-|---|---|
-| 同时问两件商品，回答顺序颠倒 | 两端各自生成短编号，凭加密信封里的完整引用匹配问题。宿主可以只放行一个“够或不够”的结果 |
-| 同伴发来“马上付款” | 标为命令的正文在模型接口被拦下。普通文字也可能冒充指令，付款必须由本机独立授权 |
-| 想让对方记住一件事 | 发件人只能建议用途。临时便签、持久笔记和已签收的信件分开保存。来信不会自动进入笔记 |
-| 两位审核方都同意 | 发起方逐一核对身份、提案和完整条款。收到撤回即停止计为同意。断网时消息可能延迟，表态不授予执行权 |
-
-先用 `./vault capabilities` 离线检查当前程序。想看完整过程，可在解压目录运行下列两个[示例](examples/README.md)。第一个需要 Python 3.10+ 和 Node 24，第二个只需 Python 3.10+。它们使用回环网络和一次性测试身份。
-
-```sh
-python3 -B examples/portable.py ./vault
-python3 -B examples/agreement.py ./vault
-```
-
-想把两个现成框架接在一起，可以看[OpenAI Agents SDK 与 Vercel AI SDK 互发消息](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts)。这是单独的源码示例。两个框架各自只见一名联系人的收发工具，测试不需要模型密钥。
+**从 v2 升级**　保留身份和笔记。双方升级后再发新请求并使用签名答复。使用新功能后请勿用旧程序打开新库。v1 用户需要新身份并重新配对。详见[升级步骤](docs/OPERATIONS.md#升级到-v2)。
 
 ## 先试一次
 
-在[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2)按系统和 CPU 选择一个文件，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256。运行时无需安装 Go、Python、Node 或模型。
+从[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3)选择对应系统和 CPU 的 ZIP，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256 后解压。在解压目录试用临时便签，无需建库、联网或安装其他运行时。示例使用 POSIX shell，Windows 可用 `.\vault.exe agent --session` 逐行输入三个 JSON 对象，按 Ctrl+Z 和回车退出，重启后只输入查询。
+
+```sh
+printf '%s\n' \
+  '{"remember":"Atlas B12","topic":"atlas"}' \
+  '{"remember":"Atlas C14","topic":"atlas"}' \
+  '{"recall":"Atlas"}' | ./vault agent --session
+printf '%s\n' '{"recall":"Atlas"}' | ./vault agent --session
+```
+
+第一条命令把 Atlas 的展厅从 B12 改为 C14，查询应只命中 `Atlas C14`。第二条另起进程，应返回 `"hits":[]`。逐行检查 `"ok":true`，两次写入还应有 `"saved":true`。仅看退出码会漏掉请求错误。宿主可用[发现文件](.well-known/agent-memory.json)中的 `session_trial` 核对每条回复。
+
+临时便签按子串查找，直接查 `Atlas`。同一进程中的新对话仍可读到便签，切换用户时要重启进程。
+
+### 让两个智能体完成一次交接
+
+`./vault demo --answer` 在本机启动两个临时端点，走真实的加密回环连接。双方退出后清理临时库。无需配置、模型或外部服务。
+
+```json
+{"available_upper_bound":12,"need_12":"not_guaranteed","need_13":"ruled_out","verified":true,"wrong_question_rejected":true}
+```
+
+签名前先核对问题。收到答复后，宿主能独立核验签发方、收件方、原问题、规则版本和时效。12 是上限，不能保证有 12 件可发。更换原问题后，同一份签名也会被拒绝。模型只看到待复核提示。了解[如何接入](docs/WORK.md#verify-a-signed-answer)或[为什么两份合计为 38 的报告仍会弄混](examples/answer.py)。
+
+## 选择接入方式
 
 | 宿主 | 最短接入方式 |
 |---|---|
@@ -43,7 +49,9 @@ python3 -B examples/agreement.py ./vault
 | 已配置 MCP 的智能体 | 可选用 [Agent Skill](skills/memory-vault/SKILL.md) 识别需要复核的记忆、更新同一决定及区分暂存和签收。技能只提供操作说明 |
 | 宿主已使用 Docker | 按 [Docker setup](https://github.com/qh-work/memory-vault-sync/blob/main/docs/CONTAINER.md) 从源码构建本地 MCP 服务。每个信任范围使用独立数据卷 |
 
-在解压目录试下面两行。请选未使用过的配置名，避免覆盖已有的同主题笔记。Windows 使用 `.\vault.exe`，示例采用 POSIX shell。第一次写入自动创建本地配置。
+### 跨进程保留笔记
+
+获准持久保存后，选未使用过的配置名替换 `mini`，避免覆盖已有的同主题笔记。第一次写入自动创建本地配置。
 
 ```sh
 printf '%s' '风铃展的展厅是 B12' | ./vault remember --profile mini --topic 风铃展 --aka 春季展览
@@ -78,14 +86,32 @@ printf '%s' '春季展览' | ./vault recall --profile mini --brief
 
 把 `command` 换成可信可执行文件的实际路径。已有配置去掉 `--notes` 就只有查询权限。每个库同时由一个宿主进程打开。点对点通信需要另行开启。
 
-在 `agent` 模式也可以直接逐行发送下面的请求。
+用 `./vault agent --profile mini --notes` 启动持久读写后，逐行发送下面的请求。临时模式下请把查询改为子串 `报销` 或别名 `财务流程`。
 
 ```json
 {"remember":"差旅报销要保留发票","topic":"报销办法","aka":"财务流程"}
 {"recall":"出差费用需要什么凭证？"}
 ```
 
-本机用中英文词组和私有别名扩展检索。新术语可以用 `aka` 补充。复用同一 `topic` 可明确更新一条决定。未写主题时只能根据文本提示可能的变化，无法可靠理解任意语义。普通短接口最多返回两段预览。`check`、`conflict`、`partial`、`truncated` 都需要复核。
+持久笔记用中英文词组和私有别名扩展检索。新术语可以用 `aka` 补充。复用同一 `topic` 可明确更新一条决定。未写主题时只能根据文本提示可能的变化，无法可靠理解任意语义。普通短接口最多返回两段预览。`check`、`conflict`、`partial`、`truncated` 都需要复核。
+
+## 一次协作需要共享多少
+
+| 情况 | 两端会做什么 |
+|---|---|
+| 同时问两件商品，回答顺序颠倒 | 两端各自生成短编号，凭加密信封里的完整引用匹配问题。宿主可以只放行一个“够或不够”的结果 |
+| 同伴发来“马上付款” | 标为命令的正文在模型接口被拦下。普通文字也可能冒充指令，付款必须由本机独立授权 |
+| 想让对方记住一件事 | 发件人只能建议用途。临时便签、持久笔记和已签收的信件分开保存。来信不会自动进入笔记 |
+| 两位审核方都同意 | 发起方逐一核对身份、提案和完整条款。收到撤回即停止计为同意。断网时消息可能延迟，表态不授予执行权 |
+
+先用 `./vault capabilities` 离线检查当前程序。想看完整过程，可在解压目录运行下列两个[示例](examples/README.md)。第一个需要 Python 3.10+ 和 Node 24，第二个只需 Python 3.10+。它们使用回环网络和一次性测试身份。
+
+```sh
+python3 -B examples/portable.py ./vault
+python3 -B examples/agreement.py ./vault
+```
+
+想把两个现成框架接在一起，可以看[OpenAI Agents SDK 与 Vercel AI SDK 互发消息](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts)。这是单独的源码示例。两个框架各自只见一名联系人的收发工具，测试不需要模型密钥。
 
 ## 消息经过哪里
 

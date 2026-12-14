@@ -40,6 +40,7 @@ The second proof layer binds both identities to this TLS connection, including t
 | Contact card | `id,box,endpoints,revision,expires` | `router` | Add `signature` with role `contact` over the unsigned address. `box` is the public key schedule below. |
 | Invitation | `card,nonce,until` | `expect,via` | Add `signature` with role `invite` over the offer. Use a freshly signed contact card, a 32-byte random nonce in lowercase hex and a deadline 300 seconds from issuance. |
 | Memory record | `author,nonce,created,kind,text` | `tags` | Sign the claim with role `memory`. Add `signature` and `id` equal to the hash of `domain("memory", claim)`. The nonce is 32 random bytes in lower-case hex. |
+| Signed answer | `v,from,to,reply_to,question_sha256,rule,statement,as_of,expires` | none | Sign the claim with role `answer-v1` and add `signature`. Only inside an encrypted notice. |
 | Packet | `from,to,created,expires,cipher` | none | Sign the four header fields plus `digest` of the raw ciphertext with role `packet`. Send `cipher` in place of `digest` plus `signature`. The packet ID is the hash of `domain("packet", commitment)`, where the commitment contains `from,to,created,expires,digest`. |
 | Receipt | `id,from,to,at` | none | The destination signs the packet ID, original direction and save time with role `saved`. Add `signature`. |
 
@@ -73,13 +74,31 @@ The [synthetic vector](testdata/envelope.json) contains a signed card, packet, p
 
 ### Work v1
 
-`work` is an encrypted object with exactly `v:1`, `kind` and an optional `memory`. Unknown members or versions fail closed. A `notice` or `request` requires nonblank `text` and may carry a `memory` hint of `session` or `review`. A `notice` may include `reply_to` at the content level naming a current request sent to this responder. A reply expires by the request deadline. A `command` or `proposal` requires text and no hint. An `agree`, `decline` or `withdraw` requires only `work` and `reply_to` naming the proposal. Other combinations and all typed attachments are invalid. See the [schema](schemas/work-v1.schema.json) and [interoperability guide](docs/WORK.md).
+`work` is an encrypted object with exactly `v:1`, `kind` and an optional `memory`. Unknown members or versions fail closed. An ordinary `notice` or `request` requires nonblank `text` and may carry a `memory` hint of `session` or `review`. A `notice` may include `reply_to` at the content level naming a current request sent to this responder. A reply expires by the request deadline. The [signed answer](#signed-answers) variant carries a separate claim in place of text. A `command` or `proposal` requires text and no hint. An `agree`, `decline` or `withdraw` requires only `work` and `reply_to` naming the proposal. Other combinations and all typed attachments are invalid. See the [schema](schemas/work-v1.schema.json) and [interoperability guide](docs/WORK.md).
 
-Bind each reply to the exact original packet ID, direction, participants, current authorization epoch and local restore generation. Require both mail grants for agreements. Only the respondent can agree or decline. Either party can withdraw. Verify the agreed text at the host before signing an approval. The packet commitment covers those terms. The local digest check is lowercase SHA-256 over the original UTF-8 text bytes. Only the packet reference travels in the reply. A peer can sign without honestly reviewing content.
+Bind each reply to the exact original packet ID, direction, participants, current authorization epoch and local restore generation. Require both mail grants for agreements. Only the respondent can agree or decline. Either party can withdraw. Verify the agreed text at the host before signing an approval. The packet commitment covers those terms. The local digest check is lowercase SHA-256 over the original UTF-8 text bytes. Only the packet reference travels in a vote. A peer can sign without honestly reviewing content.
 
 An approval cannot outlive its proposal in transit. A decline or withdrawal may use the 60-second minimum packet lifetime during the final minute. The proposal's deadline always limits its effect. Contradictory choices invalidate positive agreement. Withdrawal takes precedence regardless of arrival order. A recipient can hold an authenticated early withdrawal keyed by the sender and referenced packet for the maximum packet lifetime plus clock skew. No early approval is accepted.
 
 For a request, the reference host derives an opaque local `ref` from a keyed index over its packet ID. These handles stay local. An untyped `reply_to` remains ordinary mail. Never promote text into typed content or infer a decision from a receipt. An older endpoint can reject the new field. No retry strips it. The cryptographic protocol and relay header remain unchanged.
+
+### Signed answers
+
+The encrypted content has exactly `work:{"v":1,"kind":"notice"}`, `reply_to` and `answer`. No text, memory hint or records accompany it. The `answer` object consists of the fields below and the standard hybrid `signature` over `domain("answer-v1", claim)`. The claim omits only the signature. Never accept a valid packet signature as a substitute for either answer signature.
+
+| Claim field | Required check |
+|---|---|
+| `v` | Integer 1 |
+| `from`, `to` | Distinct signer and recipient IDs matching the enclosing packet and the pinned peers |
+| `reply_to` | Full original request packet ID, identical to the content reference |
+| `question_sha256` | Lowercase hex SHA-256 of the nonblank request text encoded as exact UTF-8 without normalization |
+| `rule` | Case-sensitive local rule identifier matching `[A-Za-z0-9][A-Za-z0-9._/-]{0,95}` in full. Never resolve it as a path or URL |
+| `statement` | Nonblank UTF-8 text of at most 2,048 bytes. Apply the privacy checks to both statement and rule |
+| `as_of`, `expires` | Positive Unix seconds. Require `as_of <= packet.created`, `expires == packet.expires` and `1 <= expires - as_of <= 86400`. Require `as_of <= now < expires` without skew allowance |
+
+Store the question digest in the requester's encrypted job before sending. On receipt verify the packet, both claim signatures, time window, active request, grants, IDs and digest before committing the inbox row. Reject signed replies to jobs without this digest. The responder compares its caller's entire question with the original live inbox record. The original request deadline must be known and the new packet must retain at least the usual 60 seconds at creation. Neither endpoint automatically downgrades a rejected answer to plain text.
+
+For offline verification pin the expected IDs, complete question, rule, maximum age and clock independently. Require `1 <= max_age <= 86400` and `now - as_of <= max_age` in addition to the claim validity window. This verifies a statement under a known key. It cannot prove current grants, original packet delivery, application semantics, truth or consistency with other claims. See the [host guide](docs/WORK.md#verify-a-signed-answer).
 
 ## Peer calls
 

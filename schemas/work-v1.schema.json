@@ -2,6 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Decrypted work content v1",
   "description": "Structure only. Check canonical encoding, signatures and reply context separately.",
+  "$defs": {
+    "hexID": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nonblankText": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "[^\\u0009-\\u000d \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]",
+      "not": { "pattern": "[\\u0000\\ud800-\\udfff]" }
+    },
+    "timestamp": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  },
   "type": "object",
   "additionalProperties": false,
   "required": ["work"],
@@ -21,37 +39,88 @@
     },
     "text": {
       "description": "Also enforce the 16,384-byte UTF-8 limit and local privacy rules.",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 16384,
-      "pattern": "[^\\u0009-\\u000d \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]",
-      "not": { "pattern": "[\\u0000\\ud800-\\udfff]" }
+      "$ref": "#/$defs/nonblankText",
+      "maxLength": 16384
     },
     "reply_to": {
       "description": "A notice may reference the original request.",
-      "type": "string",
-      "maxLength": 64,
-      "pattern": "^[0-9a-f]{64}$"
+      "$ref": "#/$defs/hexID"
+    },
+    "answer": {
+      "description": "Verify both answer-v1 signatures against the pinned sender ID. The sender and recipient must differ. Match from, to and expires against the packet. Both reply_to fields must equal the original request ID.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "from", "to", "reply_to", "question_sha256", "rule", "statement", "as_of", "expires", "signature"],
+      "properties": {
+        "v": { "const": 1 },
+        "from": { "$ref": "#/$defs/hexID" },
+        "to": { "$ref": "#/$defs/hexID" },
+        "reply_to": { "$ref": "#/$defs/hexID" },
+        "question_sha256": {
+          "description": "Recompute SHA-256 over the exact UTF-8 bytes of the independently supplied, validated question.",
+          "$ref": "#/$defs/hexID",
+          "not": { "const": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }
+        },
+        "rule": {
+          "description": "Apply the privacy filter and match the host's expected rule exactly.",
+          "type": "string",
+          "maxLength": 96,
+          "pattern": "^[a-zA-Z0-9]",
+          "not": { "pattern": "[^a-zA-Z0-9._/-]" }
+        },
+        "statement": {
+          "description": "Also enforce the 2,048-byte UTF-8 limit and local privacy rules.",
+          "$ref": "#/$defs/nonblankText",
+          "maxLength": 2048
+        },
+        "as_of": {
+          "description": "Unix seconds, no later than packet creation or the current time. The host chooses a maximum age of 1 to 86,400 seconds and checks that now minus as_of does not exceed it.",
+          "$ref": "#/$defs/timestamp"
+        },
+        "expires": {
+          "description": "Unix seconds, 1 to 86,400 seconds after as_of. Reject at or after this time without clock tolerance.",
+          "$ref": "#/$defs/timestamp"
+        },
+        "signature": {
+          "description": "Canonical padded Base64 of the 5,357 bytes containing both public keys and signatures. Sign the canonical claim without this field.",
+          "type": "string",
+          "contentEncoding": "base64",
+          "minLength": 7144,
+          "maxLength": 7144,
+          "pattern": "^[A-Za-z0-9+/]+[AEIMQUYcgkosw048]=$",
+          "not": { "pattern": "[\\r\\n]" }
+        }
+      }
     }
   },
   "oneOf": [
     {
       "required": ["text"],
       "properties": {
-        "work": { "properties": { "kind": { "const": "notice" } } }
+        "work": { "properties": { "kind": { "const": "notice" } } },
+        "answer": false
       }
     },
     {
       "required": ["text"],
       "properties": {
         "work": { "properties": { "kind": { "enum": ["request", "command", "proposal"] } } },
-        "reply_to": false
+        "reply_to": false,
+        "answer": false
       }
     },
     {
       "required": ["reply_to"],
       "properties": {
         "work": { "properties": { "kind": { "enum": ["agree", "decline", "withdraw"] } } },
+        "answer": false,
+        "text": false
+      }
+    },
+    {
+      "required": ["answer", "reply_to"],
+      "properties": {
+        "work": { "properties": { "kind": { "const": "notice" }, "memory": false } },
         "text": false
       }
     }

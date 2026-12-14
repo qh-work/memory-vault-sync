@@ -28,6 +28,10 @@ An authenticated sender can still lie, try to manipulate a model or mislabel a c
 
 `ref` links replies locally. Idempotent retries may return a historical status without a new send. The [agreement checks](docs/WORK.md#check-explicit-agreement) use the caller's roster and exact packet IDs. Freeze these locally and use unique round text. A compromised host could change the list, mix rounds or control multiple identities. A local withdrawal cannot recall an in-flight message. A partition can delay a veto indefinitely. Neither a unanimous tally nor an authentic receipt grants execution rights.
 
+A [signed answer](docs/WORK.md#verify-a-signed-answer) binds a statement to the expected signer, recipient, packet, question bytes, rule name and time window. A trusted `run` process, even without `--admin`, can read the complete inbox. Never expose it to a model. An exported answer is transferable plaintext. It exposes both identities, a correlatable packet ID, a potentially guessable question digest and the statement. Keep it out of prompts, logs and public examples.
+
+An offline check depends on the host clock and independently pinned inputs. It cannot check revocation, uniqueness, truthful observation time, rule implementation or changes since signing. Restoring a profile or revoking a contact does not invalidate previously exported copies. Recheck live permission and business evidence. Rate-limit repeated queries that could reveal a private value by narrowing bounds.
+
 The supported `restore` operation changes the work generation, withholding earlier typed previews and stopping old typed retries and approvals. Restoring an entire filesystem can roll back that protection. Recheck legacy mail, trust, tasks and revocations independently.
 
 The optional offline [installer](scripts/upgrade.py) trusts the script, host, private installation directory and independently approved ZIP digest. It opens no profile and runs no downloaded code. Its local receipt detects older or conflicting alpha builds while retained. It cannot defend against a compromised distributor, deleted state, a full disk rollback or a hostile local administrator. Future protocol changes may require new identities and migration.
@@ -87,4 +91,4 @@ Restore to an unused private path. Verify the restored ID and snapshot date, the
 
 After suspected compromise, pause network activity, create a fresh identity, verify it with contacts, revoke the old identity at peers and relays, and reconcile outstanding deliveries. Changing the unlock file in place makes the database inaccessible. There is no automatic signing-key replacement or remote erasure.
 
-This document covers v2.0.0-alpha.2. See the [operator guide](docs/OPERATIONS.md) and [protocol](PROTOCOL.md) for implementation details.
+This document covers v2.0.0-alpha.3. See the [operator guide](docs/OPERATIONS.md) and [protocol](PROTOCOL.md) for implementation details.

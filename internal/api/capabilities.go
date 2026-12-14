@@ -21,8 +21,9 @@ func Capabilities() any {
 		},
 		"work": object{
 			"v": 1, "agent_send": []string{"notice", "request"}, "reply_by_ref": true,
-			"admin_only":   []string{"command", "proposal", "agree", "decline", "withdraw"},
-			"memory_hints": []string{"session", "review"}, "auto_execute": false,
+			"signed_answer": object{"v": 1, "admin_op": "answer", "offline": "verify-answer", "model_preview": false},
+			"admin_only":    []string{"command", "proposal", "agree", "decline", "withdraw"},
+			"memory_hints":  []string{"session", "review"}, "auto_execute": false,
 			"max_respondents": v.MaxRespondents,
 		},
 		"security": object{

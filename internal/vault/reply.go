@@ -39,28 +39,29 @@ func (v *Vault) Reply(post Post, ref string) (Progress, error) {
 }
 
 // An outgoing reply must reference an unconsumed, live request by this peer.
-func inboundRequest(tx *s.Tx, c contact, id string, now int64) (int64, error) {
+func inboundRequest(tx *s.Tx, c contact, id string, now int64) (savedMessage, error) {
 	m, err := s.MustGet[savedMessage](tx, "seen", tx.Blind("seen", id))
 	if err != nil {
-		return 0, err
+		return savedMessage{}, err
 	}
 	gen, err := generation(tx)
 	if err != nil {
-		return 0, err
+		return savedMessage{}, err
 	}
 	if !m.Request || m.Seq == 0 || m.Receipt.ID != id || m.Receipt.From != c.Card.ID ||
 		m.Receipt.To != tx.LocalID() || m.Epoch != c.Epoch || m.Generation != gen || !c.Allow.Receive {
-		return 0, p.ErrAuth
+		return savedMessage{}, p.ErrAuth
 	}
 	if m.Expires <= now {
-		return 0, p.ErrExpired
+		return savedMessage{}, p.ErrExpired
 	}
-	return m.Expires, nil
+	return m, nil
 }
 
 // A valid notice can arrive before a lost delivery receipt. The local,
 // authenticated outbox still has to attest to the precise request and peer.
-func outgoingRequest(tx *s.Tx, from, id, gen string, epoch uint64, expires, now int64) error {
+func outgoingRequest(tx *s.Tx, from string, body p.Content, gen string, epoch uint64, expires, now int64) error {
+	id := body.ReplyTo
 	j, err := loadJob(tx, id)
 	if err != nil {
 		return err
@@ -69,6 +70,16 @@ func outgoingRequest(tx *s.Tx, from, id, gen string, epoch uint64, expires, now 
 		j.Guard.Generation != gen || j.To != from || j.Epoch != epoch || expires > j.Expires ||
 		j.Packet == nil && j.State != "saved" {
 		return p.ErrAuth
+	}
+	// Older request jobs have no digest. Plain notices remain compatible,
+	// but a signed claim must match the question stored by this host.
+	if a := body.Answer; a != nil {
+		if j.Guard.QuestionSHA256 == "" || a.QuestionSHA256 != j.Guard.QuestionSHA256 {
+			return p.ErrAuth
+		}
+		if a.AsOf > now {
+			return p.ErrExpired
+		}
 	}
 	if j.Expires <= now {
 		return p.ErrExpired

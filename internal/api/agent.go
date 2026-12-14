@@ -400,6 +400,11 @@ func (a *Access) mailPage(entries []v.Delivery) object {
 			switch w.Kind {
 			case "notice":
 				item.Disposition = "info"
+				if d.Answer != nil {
+					// The host must check the whole answer against its own
+					// question, key, clock and rule before disclosing anything.
+					item = preview{From: item.From, Intent: w.Kind, Ref: d.Ref, Disposition: "review", Withheld: true}
+				}
 			case "request", "proposal", "agree", "decline", "withdraw":
 				item.Disposition = "review"
 			default:

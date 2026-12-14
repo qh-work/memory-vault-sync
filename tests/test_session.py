@@ -34,7 +34,7 @@ class Session(unittest.TestCase):
         data = json.loads((ROOT / ".well-known" / "agent-memory.json").read_bytes())
         self.assertEqual((caps["version"], caps["protocol"]), (data["version"], data["protocol"]))
         self.assertEqual(caps["default_tools"], data["agent"]["default_tools"])
-        for field in ("v", "agent_send", "memory_hints", "reply_by_ref", "auto_execute"):
+        for field in ("v", "agent_send", "memory_hints", "reply_by_ref", "auto_execute", "signed_answer"):
             self.assertEqual(caps["work"][field], data["agent"]["work"][field])
         for field, value in caps["session"].items():
             self.assertEqual(value, data["agent"]["presets"]["--session"][field])
@@ -172,6 +172,6 @@ class Session(unittest.TestCase):
 
     def test_other_commands_reject_session(self):
         for mode in ("init", "remember", "recall", "send", "receive", "invite", "pair", "unpair",
-                     "run", "serve", "backup", "restore", "help", "version", "capabilities", "demo"):
+                     "run", "serve", "backup", "restore", "help", "version", "capabilities", "demo", "verify-answer"):
             with self.subTest(mode=mode):
                 self.invoke(mode, reject=True)
