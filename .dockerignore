@@ -1,0 +1,10 @@
+# Only ship build inputs to the Docker daemon. Keep local data and keys out.
+**
+!go.mod
+!go.sum
+!LICENSE
+!NOTICE
+!THIRD_PARTY_LICENSES.txt
+!cmd/vault/*.go
+!internal/**/*.go
+**/*_test.go
