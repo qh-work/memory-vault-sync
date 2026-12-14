@@ -53,14 +53,20 @@ func (v *Vault) SaveNote(text string, labels Labels, request string) error {
 	return v.saveNote(text, labels, request, nil)
 }
 
-func (v *Vault) saveNote(text string, labels Labels, request string, view *TopicView) error {
+// ValidateNote also lets a one-shot host reject bad input before creating
+// a profile. The storage path always validates independently.
+func ValidateNote(text string, labels Labels) error {
 	if err := p.Text(text, 1024); err != nil {
 		return err
 	}
 	if err := validLabel(labels.Topic, 64); err != nil {
 		return err
 	}
-	if err := validLabel(labels.Aka, 128); err != nil {
+	return validLabel(labels.Aka, 128)
+}
+
+func (v *Vault) saveNote(text string, labels Labels, request string, view *TopicView) error {
+	if err := ValidateNote(text, labels); err != nil {
 		return err
 	}
 	if labels == (Labels{}) {

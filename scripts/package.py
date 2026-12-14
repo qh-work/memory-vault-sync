@@ -39,7 +39,7 @@ FILES = (
     "docs/capacity.html", "clients/python/vault.py", "clients/node/vault.mjs",
     "clients/node/vault.d.mts", "examples/exchange.py", "examples/overlay.py", "examples/relay.py",
     "examples/portable.py", "examples/portable.mjs", "examples/agreement.py", "examples/answer.py",
-    "scripts/upgrade.py",
+    "examples/check_sources.py", "scripts/upgrade.py",
     "testdata/work.json", "schemas/work-v1.schema.json", "docs/WORK.md",
     "scripts/restricted.py", "docs/evidence/restricted.json", "docs/evidence/roaming-nat.json",
     "scripts/nat_lab.py", "docs/evidence/work-nat.json",

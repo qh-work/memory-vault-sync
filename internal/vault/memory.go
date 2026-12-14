@@ -39,7 +39,9 @@ type Evidence struct {
 	State      string `json:"state"`
 	ReplacedBy string `json:"replaced_by,omitempty"`
 	Local      bool   `json:"local"`
-	revision   string
+	// CurrentMatch indicates that Recall matched this record independently of its history.
+	CurrentMatch bool `json:"-"`
+	revision     string
 }
 type posting struct {
 	ID     string

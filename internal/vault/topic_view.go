@@ -69,15 +69,62 @@ func (v *TopicView) Save(db *Vault, text string, labels Labels, request string) 
 	return db.saveNote(text, labels, request, v)
 }
 
+// ValidTopicRevision verifies syntax only. SaveRevision checks the head atomically.
+func ValidTopicRevision(value string) bool {
+	if len(value) != 22 {
+		return false
+	}
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(value)
+	return err == nil && len(raw) == 16
+}
+
+// ReadTopic looks up one local topic with the writer's normalization. An
+// empty result means the name is unused. Aliases and partial keyword matches
+// must never select an edit target, even when there is only one search hit.
+func (db *Vault) ReadTopic(name string) (Evidence, string, error) {
+	if name == "" || validLabel(name, 64) != nil {
+		return Evidence{}, "", p.ErrInvalid
+	}
+	var hit Evidence
+	var alias string
+	err := db.db.View(func(tx *s.Tx) error {
+		key := topicKey(tx, name)
+		head, ok, err := s.Get[topicHead](tx, "topics", key)
+		if err != nil || !ok {
+			return err
+		}
+		g, err := relation(tx, head.ID)
+		if err != nil {
+			return err
+		}
+		if g.Forgotten || g.Root != head.Root || topicKey(tx, g.Topic) != key {
+			return p.ErrCorrupt
+		}
+		if g.ReplacedBy != "" {
+			return p.ErrConflict
+		}
+		hit, err = db.evidence(tx, head.ID)
+		if err != nil {
+			return err
+		}
+		if !hit.Local {
+			return p.ErrAuth
+		}
+		alias = g.Aka
+		return nil
+	})
+	if err != nil {
+		return Evidence{}, "", err
+	}
+	return hit, alias, nil
+}
+
 // SaveRevision uses only the precondition supplied in this call. An omitted
 // revision permits creation. A stale or unrelated revision cannot upsert.
 func (db *Vault) SaveRevision(text string, labels Labels, expected string) (string, error) {
 	var view TopicView
 	if expected != "" {
-		if labels.Topic == "" || len(expected) != 22 {
-			return "", p.ErrInvalid
-		}
-		if raw, err := base64.RawURLEncoding.Strict().DecodeString(expected); err != nil || len(raw) != 16 {
+		if labels.Topic == "" || !ValidTopicRevision(expected) {
 			return "", p.ErrInvalid
 		}
 		view.track(labels.Topic, expected)

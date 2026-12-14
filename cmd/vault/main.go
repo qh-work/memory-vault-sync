@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -32,8 +33,8 @@ vault version                      Print the release version
 vault capabilities                 Describe the installed binary without opening a profile
 vault verify-answer                Check a signed answer against local expectations from stdin
 vault init    --profile NAME
-vault remember --profile NAME [--topic NAME] [--aka WORDS]   Read one note from stdin
-vault recall   --profile NAME [--brief]                      Read one query from stdin
+vault remember --profile NAME [--topic NAME] [--aka WORDS] [--if-rev new|REV]
+vault recall   --profile NAME [--brief | --for-edit]         Read one query from stdin
 vault send     --profile NAME --chat NAME [--request KEY] [--intent notice|request] [--memory session|review] [--reply REF]
 vault receive  --profile NAME --chat NAME [--after CURSOR]   Preview one page
 vault invite   --profile NAME --as NAME [--expect ID | --renew] [--scope SCOPE] [--listen IP:PORT | --via ID] [--out NEW_FILE]
@@ -53,6 +54,9 @@ Use --profile NAME or separate --state DIR --key-file FILE paths.
 Agent and MCP provide only recall unless the host explicitly adds tools.
 --notes creates a missing profile and grants local recall and remember.
 --brief shows one unambiguous local hit or a review/missing status.
+--for-edit takes the exact local topic name on stdin. It grants no write access.
+--if-rev requires --topic. Use new only for creation. Do not combine with --request.
+Pass note text on stdin. Keep revisions in the host, out of prompts.
 --chat selects one paired contact and enables two-way mail with automatic retries.
 --inbox selects one contact for receiving only. Mail never executes instructions.
 An agent with both mail and persistent notes also requires --bridge-notes.
@@ -108,11 +112,12 @@ func output(w io.Writer, value any) error {
 }
 
 type settings struct {
-	create, notes, brief, renew               bool
+	create, notes, brief, renew, forEdit      bool
 	session, bridge, inbox, localNotes        bool
 	intent, memory, reply                     string
 	as, chat, expect, via                     string
-	topic, aka, request                       string
+	topic, aka, request, ifRev                string
+	editInput                                 string
 	after                                     uint64
 	access                                    *api.Access
 	state, key, out, scope, listen, advertise string
@@ -149,8 +154,17 @@ func parse(command string, args []string) (settings, error) {
 		fs.BoolVar(&c.brief, "brief", false, "")
 	}
 	switch command {
-	case "init", "recall":
+	case "init":
+	case "recall":
+		fs.BoolFunc("for-edit", "", func(value string) error {
+			if c.forEdit || value != "true" {
+				return p.ErrInvalid
+			}
+			c.forEdit = true
+			return nil
+		})
 	case "remember":
+		choice(&c.ifRev, "if-rev", "")
 		choice(&c.topic, "topic", "")
 		choice(&c.aka, "aka", "")
 		choice(&c.request, "request", "")
@@ -256,7 +270,30 @@ func parse(command string, args []string) (settings, error) {
 			}
 		}
 	case "remember", "recall":
-		c.create = command == "remember" && profile != ""
+		if c.forEdit && (profile == "" || set["brief"]) {
+			return c, p.ErrInvalid
+		}
+		if c.ifRev != "" && (profile == "" || c.topic == "" || c.request != "" ||
+			c.ifRev != "new" && !v.ValidTopicRevision(c.ifRev)) {
+			return c, p.ErrInvalid
+		}
+		// Do not let a missing value swallow a switch such as --aka --if-rev=...
+		// Use --topic=-name for dash-prefixed labels. Revisions can start with '-'.
+		guarded := c.forEdit || c.ifRev != ""
+		for _, arg := range args {
+			if !strings.HasPrefix(arg, "-") || arg == c.ifRev {
+				continue
+			}
+			name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+			if guarded || name == "if-rev" || name == "for-edit" {
+				if !set[name] {
+					return c, p.ErrInvalid
+				}
+				delete(set, name)
+			}
+		}
+		// An edit with a real revision must never initialize a missing profile.
+		c.create = command == "remember" && profile != "" && (c.ifRev == "" || c.ifRev == "new")
 		grants := "recall"
 		if command == "remember" {
 			grants += ",remember"
@@ -388,6 +425,23 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	path := filepath.Join(c.state, "vault.db")
 	if c.localNotes {
 		return serveNotes(ctx, c, path, args[0], in, out)
+	}
+	// A slow producer must not hold a profile lock. Check the revision
+	// only after input is ready, inside the actual write transaction.
+	if c.forEdit || c.ifRev != "" {
+		maximum := 1024
+		if c.forEdit {
+			maximum = 64
+		}
+		c.editInput, err = readHostInput(ctx, in, maximum, false)
+		if err != nil {
+			return err
+		}
+		if c.ifRev != "" {
+			if err := v.ValidateNote(c.editInput, v.Labels{Topic: c.topic, Aka: c.aka}); err != nil {
+				return err
+			}
+		}
 	}
 	create := command == "init"
 	if c.create {
