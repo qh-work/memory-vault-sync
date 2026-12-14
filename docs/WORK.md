@@ -33,6 +33,14 @@ Use `mcp` in place of `agent` for MCP stdio. The session has no profile or netwo
 
 Keep mail and persistent notes in separate model contexts. Combining them requires explicit `--bridge-notes` as well as the two grants. A bridge can leak data in either direction. A tool allowlist cannot sandbox a model with independent shell, filesystem or network access.
 
+## Read a preview safely
+
+In MCP check for an RPC error and a tool error before parsing the JSON inside `content[0].text`. The Python MCP 2.x SDK exposes the error flag as `is_error`. The Vercel client exposes it as `isError`. Check the inner `ok` field as well. See the [optional two-SDK example](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts).
+
+The model may send 1,024 UTF-8 bytes. A preview stops at 128 Unicode code points or a 280-byte budget, whichever comes first. Count UTF-8 bytes, charging two for a double quote or backslash and six for each control character below U+0020. A 94-character string of `藍` can be saved but only 93 characters fit in the preview. Stop automatic handling on `truncated:true` or `withheld:true`. Never approve an action based on the visible prefix.
+
+Read up to two messages per page. Pass `next` back as `after` when present. End on an empty page or an absent cursor. Keep the cursor specific to the profile and view. Do not confuse a page cursor with a reply reference.
+
 ## Match a reply
 
 After [pairing](QUICKSTART.md), start the two chat processes. Each line below is one JSON Lines input. In MCP use the `send` tool with `text` in place of `send`, or `receive` with `{}`.

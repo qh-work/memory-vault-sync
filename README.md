@@ -26,6 +26,8 @@ python3 -B examples/portable.py ./vault
 python3 -B examples/agreement.py ./vault
 ```
 
+想把两个现成框架接在一起，可以看[OpenAI Agents SDK 与 Vercel AI SDK 互发消息](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts)。这是单独的源码示例。两个框架各自只见一名联系人的收发工具，测试不需要模型密钥。
+
 ## 先试一次
 
 在[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2)按系统和 CPU 选择一个文件，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256。运行时无需安装 Go、Python、Node 或模型。
