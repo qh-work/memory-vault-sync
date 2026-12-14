@@ -2,7 +2,7 @@
 
 > Encrypted local notes and opt-in peer mail for agents.
 
-Choose one [ZIP](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3) for the machine running the tool. Verify SHA-256 against SHA256SUMS before extracting.
+Choose one [ZIP](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4) for the machine running the tool. Verify SHA-256 against SHA256SUMS before extracting.
 In that folder run `./vault capabilities` offline (Windows `.\vault.exe capabilities`).
 Give [Codex or VS Code](https://github.com/qh-work/memory-vault-sync/blob/main/docs/QUICKSTART.md#codex-and-vs-code) the absolute path to this executable.
 For temporary notes only, use `./vault mcp --session` or `./vault agent --session`.
@@ -17,6 +17,13 @@ The bundle runs only recall and remember. Clients with the same system home shar
 For custom profiles, the host runs `./vault mcp --profile mini --notes`.
 For JSON lines replace `mcp` with `agent`. Both create a missing profile.
 On an existing profile, omit `--notes` for recall only.
+If capabilities.offline_named_notes.multiple_clients is true, local note clients
+can stay open together. Give each independent writer its own stdio process.
+Read the current topic in that process before editing. MCP 2026-07-28 supports
+direct calls. If remember offers if_rev, omit it on creation. For an edit, copy
+the same topic's current rev from recall or a successful save into if_rev.
+Stop if that revision is unavailable. On conflict, read again
+and reassess. Stop on a truncated or withheld entry. Never retry a stale edit blindly.
 
 For text-only models the host pipes a query into `./vault recall --profile mini --brief`
 on an existing profile. Only a successful `evidence` reply contains `text` from
@@ -32,24 +39,25 @@ Use a fresh v2 profile and verify both endpoints. There is no v1 fallback or ind
 
 Offline ZIP files include `docs/QUICKSTART.md`, `AI_START_HERE.md` and `.well-known/agent-memory.json`.
 
-For a disposable peer trial run `./vault demo --answer` on loopback. The [signed answer guide](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/WORK.md#verify-a-signed-answer) shows how a trusted host can check a response after the sender exits. Keep signed statements private and recheck local permission.
+For a disposable peer trial run `./vault demo --answer` on loopback. The [signed answer guide](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/docs/WORK.md#verify-a-signed-answer) shows how a trusted host can check a response after the sender exits. Keep signed statements private and recheck local permission.
 
 ## Start
 
-- [Memory Vault Notes in the MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3)
+- [Memory Vault Notes in the MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4)
 - [Published MCPB URLs and SHA-256 digests](https://raw.githubusercontent.com/qh-work/memory-vault-sync/main/server.json)
-- [Cross-host mail and local agreement](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/WORK.md)
-- [Decrypted work v1 schema](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/schemas/work-v1.schema.json)
+- [Cross-host mail and local agreement](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/docs/WORK.md)
+- [Decrypted work v1 schema](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/schemas/work-v1.schema.json)
 - [Optional Agent Skill for existing MCP hosts](https://raw.githubusercontent.com/qh-work/memory-vault-sync/main/skills/memory-vault/SKILL.md)
-- [v2.0.0-alpha.3 downloads](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3)
-- [English quickstart](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/QUICKSTART.md)
-- [Tool calls](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/AI_START_HERE.md)
-- [Host setup and pairing](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/OPERATIONS.md)
+- [v2.0.0-alpha.4 downloads](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4)
+- [English quickstart](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/docs/QUICKSTART.md)
+- [Tool calls](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/AI_START_HERE.md)
+- [Host setup and pairing](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/docs/OPERATIONS.md)
 
 ## Optional
 
-- [Small-model trial](https://github.com/qh-work/memory-vault-sync/tree/v2.0.0-alpha.3/examples/small-model)
-- [Encrypted restart exercise](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.3/examples/continuation.py)
-- [Threat model](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/SECURITY.md)
-- [Protocol](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/PROTOCOL.md)
-- [Scale tests](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/SCALING.md)
+- [First use and repeat use](https://github.com/qh-work/memory-vault-sync/issues/20) — Public discussion. Get authorization before posting. Keep data and logs private.
+- [Small-model trial](https://github.com/qh-work/memory-vault-sync/tree/v2.0.0-alpha.4/examples/small-model)
+- [Encrypted restart exercise](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.4/examples/continuation.py)
+- [Threat model](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/SECURITY.md)
+- [Protocol](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/PROTOCOL.md)
+- [Scale tests](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.4/docs/SCALING.md)

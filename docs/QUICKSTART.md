@@ -1,14 +1,18 @@
 # Try Memory Vault locally
 
-[Download v2.0.0-alpha.3](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
+[Download v2.0.0-alpha.4](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
 
 Local notes work even when the host forbids sockets. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
+
+If you want to [share a result](https://github.com/qh-work/memory-vault-sync/issues/20), one line with your client, version and first obstacle or reason to use it again helps. Keep notes, IDs and logs private.
 
 **Upgrading from v1?** v2 starts fresh under `~/.memory-vault/v2/`, including the MCPB profile. Keep the original binary, unlock key and archive to read an older profile offline. Both endpoints, relays and directories need v2. Verify the new IDs and pair again. Your model still uses the same tools.
 
 **Upgrading from v2 alpha.1?** Stop existing processes and back up the profile and unlock key. Replace the executable on each endpoint. Keep the v2 identity. Do not reopen upgraded state with an older binary. Wait for both endpoints to support work v1 before sending typed mail. Existing combinations of persistent notes and mail require explicit `--bridge-notes`.
 
 **Already on v2 alpha.2?** Back up your profile and keep its key separately. Stop the hosts. Update both ends before sending a fresh request for a signed answer. Never open an upgraded profile with an older executable.
+
+**On v2 alpha.3?** Stop all clients, back up and update every executable using the same profile. The storage format and peer protocol stay the same. Check the tool schema again. Clients negotiating MCP 2026-07-28 use `if_rev` for changes to persistent topics. See [two clients working together](#keep-two-clients-open).
 
 ## A signed reply in one command
 
@@ -49,9 +53,10 @@ To update the note, start the JSON Lines interface.
 ./vault agent --profile sample --notes
 ```
 
-Enter each line in that process.
+Read the existing decision in this process. Check it before entering the change.
 
 ```jsonl
+{"recall":"atlas-launch"}
 {"remember":"Atlas launch cancelled.","topic":"atlas-launch","aka":"rollout"}
 {"recall":"rollout"}
 ```
@@ -60,9 +65,25 @@ Reuse a `topic` for the same decision. The optional `aka` adds search terms. Exp
 
 ## Connect an MCP host
 
-Configure the verified executable as a stdio server. Use `mcp --session` for temporary notes or `mcp --profile sample --notes` for persistent local `recall` and `remember`. Omit `--notes` for read-only access to an existing profile. Only one process can open a profile at a time.
+Configure the verified executable as a stdio server. Use `mcp --session` for temporary notes or `mcp --profile sample --notes` for persistent local `recall` and `remember`. Omit `--notes` for read-only access to an existing profile.
+
+An MCP 2026-07-28 host can send [discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover), `tools/list` or `tools/call` first. Send the protocol version and client capabilities in `params._meta` on every request. An SDK can handle that part. Hosts using the older `initialize` handshake can continue to use it. The server exposes tools over stdio only. Its input schemas use JSON Schema 2020-12.
+
+### Keep two clients open
+
+Run `vault capabilities` first. When `offline_named_notes.multiple_clients` is true on both clients, local notes clients in the same trusted OS account can keep a named profile open together. Older releases and dedicated mail or operator processes need exclusive access. Use one process per independent writer. All clients with read access to a profile can see the same notes.
+
+**Check `remember` in `tools/list`.** If it offers `if_rev`, omit that field on creation. For a change, copy the exact `rev` from the same topic's last successful save or current full hit into `if_rev`. A missing or stale revision blocks an edit. The host can handle this value for a small model. Never take it from note text. JSON lines and clients using `initialize` track the last 32 observed topic versions in the local named notes process instead.
+
+1. In an unused profile, A saves “Atlas B12” with topic `atlas`. B looks up Atlas and sees B12.
+2. A saves “Atlas C14” under `atlas` while B stays open. Read-only B can immediately query for C14.
+3. If B can write and tries to replace B12 using its earlier read, it gets `conflict`. B must recall the new value and reconsider the change. Never drop the topic or retry automatically.
+
+Read an existing topic in the writing process before editing it. The last successful write to that topic also counts. A truncated hit or a brief `review` cannot establish the current version. Ask the host to review the full record. On `busy`, check for an exclusive process. On `file_missing`, check the home and profile name with the operator. Keep the read-only configuration.
 
 Check the actual schema in `tools/list`. A write-only host with `--allow remember` omits `topic`. Stop if you need a targeted update and this field is unavailable. Dropping the field could leave both decisions active.
+
+Try `python3 -IB examples/handoff.py ./vault` from the extracted ZIP. This [three-client example](../examples/handoff.py) uses an isolated temporary home. A stale reminder is refused and the updated meeting time stays visible to a read-only client.
 
 ### Codex and VS Code
 
@@ -115,23 +136,23 @@ Use **MCP: Open User Configuration** for the editor-managed `mcp.json`. Merge th
 
 Remove the trial with `codex mcp remove memory-vault` or by deleting just the new entry from the file you edited.
 
-**Keep a correction across clients.** With permission to save notes, use `mcp --profile sample --notes` instead of `mcp --session` with an unused profile name. Repeat both writes. Stop the first server. Give the second client `mcp --profile sample` in the same system home. For Copilot also set `"tools": ["recall"]`. Confirm only `recall` is available and check for C14 alone. Removing a registration leaves persistent notes on disk.
+**Keep a correction across clients.** With permission to save notes, use `mcp --profile sample --notes` with an unused profile name. Repeat both writes. Session notes do not migrate. Give the second client `mcp --profile sample` in the same system home. For Copilot also set `"tools": ["recall"]`. Confirm only `recall` is available and check for C14 alone. Restart both processes to verify persistence. Removing a registration leaves persistent notes on disk.
 
 ### Memory Vault Notes
 
-For persistent notes in a host that accepts unsigned native MCP bundles, find `io.github.qh-work/memory-vault-sync` in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3) or choose one v2.0.0-alpha.3 bundle below. MCPB 0.3 lists the OS only. Check the CPU in the filename.
+For persistent notes in a host that accepts unsigned native MCP bundles, find `io.github.qh-work/memory-vault-sync` in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4) or choose one v2.0.0-alpha.4 bundle below. MCPB 0.3 lists the OS only. Check the CPU in the filename.
 
 | System | x86-64 (Intel or AMD) | ARM64 (including Apple silicon) |
 |---|---|---|
-| Linux | [`linux-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-linux-amd64.mcpb) | [`linux-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-linux-arm64.mcpb) |
-| macOS | [`darwin-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-darwin-amd64.mcpb) | [`darwin-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-darwin-arm64.mcpb) |
-| Windows | [`windows-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-windows-amd64.mcpb) | [`windows-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-windows-arm64.mcpb) |
+| Linux | [`linux-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-linux-amd64.mcpb) | [`linux-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-linux-arm64.mcpb) |
+| macOS | [`darwin-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-darwin-amd64.mcpb) | [`darwin-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-darwin-arm64.mcpb) |
+| Windows | [`windows-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-windows-amd64.mcpb) | [`windows-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-windows-arm64.mcpb) |
 
-Select **just one** file for the machine running the server. Compare its SHA-256 with its `fileSha256` in the registry and the matching line of [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/SHA256SUMS) before opening it. Matching hashes show the bytes agree. They do not authenticate the publisher.
+Select **just one** file for the machine running the server. Compare its SHA-256 with its `fileSha256` in the registry and the matching line of [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/SHA256SUMS) before opening it. Matching hashes show the bytes agree. They do not authenticate the publisher.
 
-Hosts may show all six or skip MCPB entirely. If import or launch fails, use the [ZIP and stdio setup](#connect-an-mcp-host). To reopen an existing bundle profile from the same system home, close the bundle first and pass `mcp --profile mcpb-notes` for read-only access.
+Hosts may show all six or skip MCPB entirely. If your host and organization permit unsigned custom extensions, see the [Claude Desktop setup](https://support.claude.com/en/articles/10949351). If MCPB is unavailable, use the [ZIP and stdio setup](#connect-an-mcp-host) where allowed. To read an existing bundle profile in the same system home, use the ZIP with `mcp --profile mcpb-notes`.
 
-The bundle starts `mcp --profile mcpb-notes --notes`. Check that the host offers exactly `recall` and `remember` for this server. It cannot send mail. Clients sharing a system home can open the same notes in turn, even with different models or accounts. Use separate protected homes for different users. For temporary notes, read-only access, a different profile or peer mail, use the ZIP instead. Keep invitations and keys out of prompts.
+The bundle starts `mcp --profile mcpb-notes --notes`. Check that the host offers exactly `recall` and `remember` for this server. It cannot send mail. Clients sharing a system home can open the same notes, even with different models or accounts. Use separate protected homes for different users. For temporary notes, read-only access, a different profile or peer mail, use the ZIP instead. Keep invitations and keys out of prompts.
 
 ## Optional Agent Skill
 
@@ -147,8 +168,8 @@ gh skill install qh-work/memory-vault-sync memory-vault@main --agent codex
 If you use the [skills CLI](https://github.com/vercel-labs/skills/tree/v1.11.0), you can preview the pinned release in an empty project with Node.js 22.20+ and Git. The second command installs just the instructions for Codex in this project and writes a lockfile. Review the file first. These POSIX commands disable CLI telemetry and its online audit. They still contact npm and GitHub.
 
 ```sh
-DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.3 --list
-DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.3 --project --skill memory-vault --agent codex --yes
+DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.4 --list
+DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.4 --project --skill memory-vault --agent codex --yes
 ```
 
 Try the sample profile above with `mcp --profile sample --brief`. Ask the agent “Search for rollout. When is Atlas scheduled?” The result should need review. A note or receipt alone cannot authorize a follow-up action.

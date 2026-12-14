@@ -79,10 +79,22 @@ func (a *Access) allows(op string) bool {
 	return a.enabled[op]
 }
 
+// NotesOnly excludes mail even when the network is disabled.
+func (a *Access) NotesOnly() bool {
+	return !a.allows("send") && !a.allows("receive")
+}
+
+// NoteHost keeps one client's view across requests. Acquire returns a
+// short-lived exclusive handle, released before writing anything to stdout.
+type NoteHost struct {
+	Acquire func(context.Context) (*v.Vault, func() error, error)
+	view    v.TopicView
+}
+
 // A temporary session cannot inherit mail access even if an embedding host
 // accidentally attaches a broader allowlist or a persistent Vault.
 func (s *Server) allowsAgent(op string) bool {
-	return s.Access.allows(op) && (s.Session == nil || op == "remember" || op == "recall")
+	return s.Access.allows(op) && (s.Session == nil && s.Notes == nil || op == "remember" || op == "recall")
 }
 
 func (a *Access) sender(id string) string {
@@ -98,6 +110,7 @@ func (a *Access) sender(id string) string {
 
 type preview struct {
 	Topic       string `json:"topic,omitempty"`
+	Revision    string `json:"rev,omitempty"`
 	Review      bool   `json:"check,omitzero"`
 	Text        string `json:"text"`
 	From        string `json:"from"`
@@ -233,23 +246,63 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 	if op == "remember" && params["topic"] != nil && !s.allowsAgent("recall") {
 		return failure(p.ErrAuth)
 	}
+	if params["if_rev"] != nil && (!s.revisions() || op != "remember" || params["topic"] == nil) {
+		return failure(p.ErrInvalid)
+	}
 	if s.Session != nil {
 		return s.Session.call(op, args)
+	}
+	if s.Notes != nil {
+		local := *s
+		db, release, err := s.Notes.Acquire(ctx)
+		if err != nil {
+			return failure(err)
+		}
+		local.Vault = db
+		before := local.Notes.view
+		reply := local.agentAction(ctx, op, args)
+		if err := release(); err != nil {
+			// The caller will only see a failure, even if a write committed.
+			local.Notes.view = before
+			return failure(err)
+		}
+		return reply
+	}
+	return s.agentAction(ctx, op, args)
+}
+
+func (s *Server) agentAction(ctx context.Context, op string, args []byte) any {
+	if ctx.Err() != nil {
+		return failure(p.ErrOffline)
 	}
 	switch op {
 	case "remember":
 		var a struct {
 			Text    string `json:"text"`
 			Request string `json:"request"`
+			IfRev   string `json:"if_rev"`
 			v.Labels
 		}
 		if p.Decode(args, &a) != nil {
 			return failure(p.ErrInvalid)
 		}
-		if err := s.Vault.SaveNote(a.Text, a.Labels, a.Request); err != nil {
+		var err error
+		var revision string
+		if s.revisions() {
+			revision, err = s.Vault.SaveRevision(a.Text, a.Labels, a.IfRev)
+		} else if s.Notes != nil {
+			err = s.Notes.view.Save(s.Vault, a.Text, a.Labels, a.Request)
+		} else {
+			err = s.Vault.SaveNote(a.Text, a.Labels, a.Request)
+		}
+		if err != nil {
 			return failure(err)
 		}
-		return object{"ok": true, "saved": true}
+		out := object{"ok": true, "saved": true}
+		if revision != "" {
+			out["rev"] = revision
+		}
+		return out
 	case "send":
 		var a struct {
 			Text    string `json:"text"`
@@ -340,6 +393,9 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 			item := excerpt(e.Record.Text, from)
 			item.Conflict = e.State == "conflicted"
 			item.Topic, item.Review = e.Topic, e.Review || v.NeedsReview(e.Record.Text)
+			if !s.Brief && !item.Short {
+				item.Revision = s.observed(e)
+			}
 			items = append(items, item)
 		}
 		if s.Brief {
@@ -351,6 +407,9 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 				case 1:
 					if len(items) == 1 && found.Hits[0].Local && !items[0].Short && !items[0].Review && !items[0].Conflict {
 						out["status"], out["text"] = "evidence", items[0].Text
+						if rev := s.observed(found.Hits[0]); rev != "" {
+							out["rev"], out["topic"] = rev, items[0].Topic
+						}
 					}
 				}
 			}
@@ -378,6 +437,22 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 	default:
 		return failure(p.ErrAuth)
 	}
+}
+
+// A read in another conversation on a shared process cannot authorize a
+// modern correction. Read-only hosts need no revision handle.
+func (s *Server) revisions() bool {
+	return s.perRequest && s.Session == nil && s.allowsAgent("recall") && s.allowsAgent("remember")
+}
+
+func (s *Server) observed(e v.Evidence) string {
+	if s.revisions() {
+		return e.Revision()
+	}
+	if !s.perRequest && s.Notes != nil {
+		s.Notes.view.Observe(e)
+	}
+	return ""
 }
 
 // Work is the sender's declaration. A preview never authorizes a side effect

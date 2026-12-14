@@ -2,7 +2,7 @@
 
 以下例子使用合成数据和独立临时库。需要 Python 3.10+ 标准库和已核验的 v2 程序。跨语言示例还需 Node 24。模型不用安装任何组件。正式接入时请在宿主的可信代码里管理权限。
 
-Use Python 3.10+ and a verified [v2 binary](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3). Run in the extracted ZIP or repository root. Substitute your executable for `./vault`. Keep the layout so the relay example can import [the client](../clients/python/vault.py).
+Use Python 3.10+ and a verified [v2 binary](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4). Run in the extracted ZIP or repository root. Substitute your executable for `./vault`. Keep the layout so the relay example can import [the client](../clients/python/vault.py).
 
 ## Verify after the sender disconnects
 
@@ -11,6 +11,8 @@ Run `./vault demo --answer` using just the binary. A signed upper bound of 12 ru
 Run `python3 -B examples/answer.py ./vault` to check two reports with the same total. The [host](answer.py) reuses [the loopback helper](agreement.py). It checks one correct reply, one bound to a different question, and one signed for the correct question with stale data inside. Expect `["matches","wrong_request","wrong_run"]`. The third case needs your own application check. See [signed answers](../docs/WORK.md#verify-a-signed-answer).
 
 ## Let another client take over offline
+
+Run `python3 -IB examples/handoff.py ./vault` for [three clients in one temporary home](handoff.py). An editor moves a reading club from 10 to 11. A stale draft adds a reminder to the old time, hits `conflict` and stops. The read-only desk still sees 11 and no reminder. This uses the JSON lines interface and needs no sockets.
 
 The [two-client handoff](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts#hand-off-a-revised-decision-offline) changes a meeting room, closes the writer, then opens the same test profile in another MCP client. The reader sees only the new room. A read-only client can do this too. An empty system home returns no entries.
 

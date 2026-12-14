@@ -36,7 +36,7 @@ Configure a trusted host with permission to run Docker. Use a new volume name pe
 
 - The image runs as UID and GID 65532. It uses `/home/vault` with mode `0700`. The filesystem can be read-only except for this one mount. Bind mounts must supply the correct ownership and permissions.
 - The volume holds **both the database and its decryption key**. Anyone who controls the Docker host or volume can read the data. Give the model only its MCP channel. Avoid mounting your real home, credentials, or the Docker socket. Back up the database and key separately as described in [security and recovery](../SECURITY.md).
-- Stop one client before opening the same volume and profile in another. After initialization, append `"mcp", "--profile", "container-notes", "--brief"` after the image name to expose only compact read queries. The process still needs a writable data mount. A topic name does not isolate users.
+- Keep one host per container volume unless the underlying filesystem reliably enforces exclusive file locks across those clients. Use separate protected volumes for untrusted clients. After initialization, append `"mcp", "--profile", "container-notes", "--brief"` after the image name to expose only compact read queries. The process still needs a writable data mount. A topic name does not isolate users.
 
 ## Disposable inspection
 

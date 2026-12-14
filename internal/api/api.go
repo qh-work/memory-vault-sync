@@ -17,11 +17,14 @@ type Server struct {
 	Access    *Access
 	Vault     *v.Vault
 	Session   *Session
+	Notes     *NoteHost
 	Endpoints []string
 	Admin     bool
 	Send      bool
 	Online    bool
 	Brief     bool
+	// Set only on an individual request's shallow copy by the MCP adapter.
+	perRequest bool
 }
 
 type Request struct {
@@ -38,7 +41,7 @@ type Response struct {
 func (s *Server) Handle(ctx context.Context, line []byte) Response {
 	// A session host must not reach the operator API, even when an embedder
 	// accidentally leaves a full Vault and admin grants attached.
-	if s.Session != nil {
+	if s.Session != nil || s.Notes != nil {
 		return failure(p.ErrAuth)
 	}
 	var req Request

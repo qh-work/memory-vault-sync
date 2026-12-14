@@ -50,6 +50,10 @@ func validLabel(text string, size int) error {
 // SaveNote is the compact interface. A topic can only advance an existing
 // compact topic. The model cannot supply IDs, edit evidence or choose an author.
 func (v *Vault) SaveNote(text string, labels Labels, request string) error {
+	return v.saveNote(text, labels, request, nil)
+}
+
+func (v *Vault) saveNote(text string, labels Labels, request string, view *TopicView) error {
 	if err := p.Text(text, 1024); err != nil {
 		return err
 	}
@@ -77,8 +81,17 @@ func (v *Vault) SaveNote(text string, labels Labels, request string) error {
 		}
 		request = p.Digest(append([]byte("agent-alias/1\x00"), raw...))
 	}
-	return v.db.Update(func(tx *s.Tx) error {
+	var revision string
+	err := v.db.Update(func(tx *s.Tx) error {
 		key := topicKey(tx, labels.Topic)
+		var gen string
+		if view != nil && labels.Topic != "" {
+			var err error
+			gen, err = generation(tx)
+			if err != nil {
+				return err
+			}
+		}
 		put := func() (string, error) {
 			var links Links
 			var head topicHead
@@ -88,6 +101,11 @@ func (v *Vault) SaveNote(text string, labels Labels, request string) error {
 				head, ok, err = s.Get[topicHead](tx, "topics", key)
 				if err != nil {
 					return "", err
+				}
+				// Compare the exact record, including across A -> B -> A.
+				// Do this under the same write lock as the replacement.
+				if view != nil && view.current(labels.Topic) != topicRevision(tx, gen, head.ID) {
+					return "", p.ErrConflict
 				}
 				if ok {
 					g, err := relation(tx, head.ID)
@@ -137,26 +155,37 @@ func (v *Vault) SaveNote(text string, labels Labels, request string) error {
 			}
 			return r.ID, nil
 		}
+		var id string
+		var err error
 		if request == "" {
-			_, err := put()
-			return err
+			id, err = put()
+		} else {
+			id, err = once(tx, "compact", request, args, put)
 		}
-		id, err := once(tx, "compact", request, args, put)
 		if err != nil {
 			return err
 		}
-		g, err := relation(tx, id)
-		if err != nil {
-			return err
+		if request != "" {
+			g, err := relation(tx, id)
+			if err != nil {
+				return err
+			}
+			if g.Forgotten {
+				return p.ErrMissing
+			}
+			if g.ReplacedBy != "" {
+				return p.ErrConflict
+			}
 		}
-		if g.Forgotten {
-			return p.ErrMissing
-		}
-		if g.ReplacedBy != "" {
-			return p.ErrConflict
+		if view != nil && labels.Topic != "" {
+			revision = topicRevision(tx, gen, id)
 		}
 		return nil
 	})
+	if err == nil && revision != "" {
+		view.track(labels.Topic, revision)
+	}
+	return err
 }
 
 // Skip arbitrarily long topic histories in one indexed read. A forgotten

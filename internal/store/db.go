@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
 	bolt "go.etcd.io/bbolt"
+	bolterrors "go.etcd.io/bbolt/errors"
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
@@ -24,6 +26,7 @@ const profile = "peer-vault-db/2"
 
 type DB struct {
 	db         *bolt.DB
+	file       *os.File // Borrowed from bbolt for live bindings. Only bbolt closes it.
 	seal       cipher.AEAD
 	index      []byte
 	identity   *p.Identity
@@ -37,13 +40,18 @@ type Tx struct {
 }
 
 func Open(path string, key []byte, create bool) (*DB, error) {
-	return open(path, key, openOptions{create: create})
+	d, err := open(path, key, openOptions{create: create})
+	if errors.Is(err, bolterrors.ErrTimeout) {
+		return nil, p.ErrBusy
+	}
+	return d, err
 }
 
 type openOptions struct {
 	create      bool
 	restoring   os.FileInfo
 	archiveOnly bool
+	tryLock     bool
 }
 
 // Only Restore supplies the file identity of an authenticated temporary copy.
@@ -66,8 +74,23 @@ func open(path string, key []byte, options openOptions) (*DB, error) {
 			return nil, err
 		}
 	}
+	// Keep the first descriptor only. bbolt also uses OpenFile for snapshots.
+	var primary *os.File
+	opener := openFile(create, restoring)
+	timeout := time.Second
+	if options.tryLock {
+		// Zero means wait forever. A short timeout returns on contention.
+		timeout = time.Millisecond
+	}
 	db, err := bolt.Open(path, 0600, &bolt.Options{
-		ReadOnly: options.archiveOnly, Timeout: time.Second, OpenFile: openFile(create, restoring), FreelistType: bolt.FreelistMapType,
+		ReadOnly: options.archiveOnly, Timeout: timeout, FreelistType: bolt.FreelistMapType,
+		OpenFile: func(name string, flags int, mode os.FileMode) (*os.File, error) {
+			f, err := opener(name, flags, mode)
+			if err == nil && primary == nil {
+				primary = f
+			}
+			return f, err
+		},
 	})
 	if err != nil {
 		return nil, err
@@ -165,6 +188,7 @@ func open(path string, key []byte, options openOptions) (*DB, error) {
 	}
 	if err == nil && restoring == nil && !options.archiveOnly {
 		err = d.keys.configure(d.identity, card)
+		d.file = primary
 	}
 	if err != nil {
 		d.Close()
