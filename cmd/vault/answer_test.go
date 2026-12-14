@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json/jsontext"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -51,10 +52,12 @@ func TestVerifyAnswerWithoutProfile(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		raw  string
+		want error
 	}{
-		{"missing_as_of", ""},
-		{"null_as_of", "null"},
-		{"malformed_as_of", `"unknown"`},
+		{"missing_as_of", "", errUndated},
+		{"null_as_of", "null", p.ErrInvalid},
+		{"zero_as_of", "0", p.ErrInvalid},
+		{"malformed_as_of", `"unknown"`, p.ErrInvalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var wire map[string]map[string]jsontext.Value
@@ -72,8 +75,11 @@ func TestVerifyAnswerWithoutProfile(t *testing.T) {
 			}
 			var got bytes.Buffer
 			err = verifyAnswer(bytes.NewReader(b), &got, func() time.Time { return time.Unix(now, 0) })
-			if err != p.ErrInvalid || got.Len() != 0 {
-				t.Fatalf("verify-answer returned %v and %d bytes, want invalid and no output", err, got.Len())
+			if err != tc.want || got.Len() != 0 {
+				t.Fatalf("verify-answer returned %v and %d bytes, want %v and no output", err, got.Len(), tc.want)
+			}
+			if tc.raw == "" {
+				checkIncomplete(t, wire)
 			}
 		})
 	}
@@ -107,5 +113,31 @@ func TestVerifyAnswerWithoutProfile(t *testing.T) {
 	}
 	if err := run(t.Context(), []string{"verify-answer", "--profile", "test"}, nil, &out); err != p.ErrInvalid {
 		t.Fatal("offline verifier accepted profile flags")
+	}
+}
+
+// With the timestamp gone, further missing or null fields in either
+// object must keep the general invalid result.
+func checkIncomplete(t *testing.T, wire map[string]map[string]jsontext.Value) {
+	t.Helper()
+	for part, fields := range wire {
+		for name := range fields {
+			bad := maps.Clone(wire)
+			bad[part] = maps.Clone(fields)
+			delete(bad[part], name)
+			for _, kind := range []string{"missing", "null"} {
+				if kind == "null" {
+					bad[part][name] = jsontext.Value("null")
+				}
+				b, err := p.Encode(bad)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var got bytes.Buffer
+				if err := verifyAnswer(bytes.NewReader(b), &got, time.Now); err != p.ErrInvalid || got.Len() != 0 {
+					t.Fatalf("%s %s.%s returned %v and %d bytes", kind, part, name, err, got.Len())
+				}
+			}
+		}
 	}
 }
