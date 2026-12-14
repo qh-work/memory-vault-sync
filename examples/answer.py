@@ -15,7 +15,7 @@ from agreement import Host, check
 RULE = "report/sum-v1"
 
 
-def run(binary):
+def demo_reports(binary):
     binary = Path(binary).resolve()
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         reader, writer = (Host(stack, binary, Path(tmp), name) for name in ("reader", "writer"))
@@ -50,6 +50,12 @@ def run(binary):
 
         replies = reader.call("receive")
         check(len(replies) == 3 and replies == reader.call("receive"), "read-back mismatch")
+    return expected, inputs, replies
+
+
+def run(binary):
+    binary = Path(binary).resolve()
+    expected, inputs, replies = demo_reports(binary)
 
     # Both profiles and their private keys are gone. Only the recipient's own
     # expectations and a private copy of each answer are needed below.

@@ -51,6 +51,8 @@ printf '%s\n' '{"recall":"Atlas"}' | ./vault agent --session
 
 ## 选择接入方式
 
+已经用 A2A 分发任务的宿主，可以只把一份获准的签名答复交给接班进程。用 `python3 -B examples/a2a_answer.py ./vault` 在本机[复核同一份报告](examples/README.md#recheck-one-report-from-a-private-a2a-task)。两个任务都可能得出 38，接班方还要核对原问题和批次。示例不需要 SDK，不连接外部服务。
+
 | 宿主 | 最短接入方式 |
 |---|---|
 | 只需短时记录 | `./vault agent --session` 或 `./vault mcp --session`，无需配置和网络。最多 16 条，每条写入后 30 分钟到期，进程结束即清空 |
