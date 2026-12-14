@@ -56,6 +56,16 @@ The runner uses ChatML, greedy decoding, context 1,024 and at most 32 generated 
 
 A code match requires exactly the expected distinct identifier matching `[A-Z][0-9]{2,3}` at alphanumeric boundaries. It tolerates extra words such as `machine M682`. This only checks identifiers. It cannot certify an entire natural-language answer. The five model prompts used 56–67 input tokens, median 62. Model and runtime changes can affect output. A cancellation in this fixture requires review before action, independent of what remains true outside the notes.
 
+### What changed with new identifiers
+
+We also ran ten consecutive seeds, 401729 through 401738, on the same v2 executable. The first run is the example above. The questions and distractors stayed fixed. Only the synthetic codes changed. To repeat a run, add `--seed 401730` (or another listed seed) to the inference command.
+
+The [per-seed answers](repeats.json) show 50 model calls. All 50 contained the requested identifier without a competing code. Only 41 matched the whole requested string. The host consistently withheld two answerable English cases, `literal.en` and `variant.en`. The combined system scored 110/130 by code or status and 101/130 by exact string. These repetitions test sensitivity to code choice within the same 13 templates. They cannot measure general question answering.
+
+For a closer look at the two misses, we checked the compact results with seed 401729. The badge question returned both the tulip and sapphire groups. The bin question also matched a note about dyes. In a separate manual check, the subject terms `tulip` and `peppermint` each returned one local note in brief mode. The terms `kingfisher` and `riverbank` still returned `review` after cancellation. These hand-picked follow-ups do not change the scores. A narrower query can hide relevant conflicts. Keep the original review decision visible and ask the operator to check the source.
+
+### Tool proposals
+
 [The separate proposals](proposals.json) include prompts, approval targets, generated text and the optional grammar. Eight use the example phrasing and eight rephrase it. An exact match requires a valid one-field JSON object with the requested action and unchanged value, including punctuation. The grammar permits only the four actions. It does not select the right action or force the requested text.
 
 | Prompt | Valid form | Correct operation | Exact operation and value |

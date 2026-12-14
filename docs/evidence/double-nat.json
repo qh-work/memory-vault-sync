@@ -1,6 +1,6 @@
 {
   "scope": "isolated_linux_kernel_nat",
-  "version": "1.0.0-alpha.2",
+  "version": "2.0.0-alpha.1",
   "layers_per_endpoint": 2,
   "overlapping_private_subnets": true,
   "agent_tcp_listeners": 0,
@@ -12,6 +12,8 @@
   "relay_restarts": 1,
   "outbound_only_agents": 2,
   "messages": 2,
+  "initial_send_state": "stored",
+  "outer_uplink_subnet_changes": 0,
   "signed_receipts": 2,
   "duplicates": 0,
   "external_network_interfaces": 0

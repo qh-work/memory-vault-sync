@@ -10,6 +10,8 @@ import (
 	"encoding/binary"
 	"encoding/json/v2"
 	"io"
+	"os"
+	"path/filepath"
 	"time"
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
@@ -18,13 +20,14 @@ import (
 )
 
 const meta = "metadata"
-const profile = "peer-vault-db/1"
+const profile = "peer-vault-db/2"
 
 type DB struct {
 	db         *bolt.DB
 	seal       cipher.AEAD
 	index      []byte
 	identity   *p.Identity
+	keys       *keyFile
 	salt       []byte
 	archiveKey []byte
 }
@@ -34,23 +37,45 @@ type Tx struct {
 }
 
 func Open(path string, key []byte, create bool) (*DB, error) {
+	return open(path, key, openOptions{create: create})
+}
+
+type openOptions struct {
+	create      bool
+	restoring   os.FileInfo
+	archiveOnly bool
+}
+
+// Only Restore supplies the file identity of an authenticated temporary copy.
+// A live profile must always load and check its own decryption keys.
+func open(path string, key []byte, options openOptions) (*DB, error) {
+	create, restoring := options.create, options.restoring
 	if len(key) != 32 || bytes.Equal(key, make([]byte, 32)) {
 		return nil, p.ErrAuth
 	}
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := privateDirectory(path, create)
+	if err != nil {
+		return nil, err
+	}
 	if create {
-		if err := directory(path); err != nil {
+		if err := requireAbsent(path + keySuffix); err != nil {
 			return nil, err
 		}
 	}
 	db, err := bolt.Open(path, 0600, &bolt.Options{
-		Timeout: time.Second, OpenFile: openFile(create), FreelistType: bolt.FreelistMapType,
+		ReadOnly: options.archiveOnly, Timeout: time.Second, OpenFile: openFile(create, restoring), FreelistType: bolt.FreelistMapType,
 	})
 	if err != nil {
 		return nil, err
 	}
 	d := &DB{db: db}
+	var card p.Card
 	setup := d.View
-	if create {
+	if create || restoring != nil {
 		setup = d.Update
 	}
 	err = setup(func(t *Tx) error {
@@ -98,27 +123,58 @@ func Open(path string, key []byte, create bool) (*DB, error) {
 		if err != nil {
 			return err
 		}
+		if !create {
+			name, ok, err := Get[string](t, meta, "profile")
+			if err != nil || !ok || name != profile {
+				return p.ErrAuth
+			}
+			card, ok, err = Get[p.Card](t, "local", "card")
+			if err != nil || ok && (card.Revision < 1 || card.Revision > p.MaxRevision) {
+				return p.ErrCorrupt
+			}
+			if restoring != nil {
+				if !ok {
+					return nil
+				}
+				// The archive has no live receive keys. Force a higher
+				// revision and a fresh key schedule on the next publication.
+				return Put(t, "local", "card", p.Card{Address: p.Address{Revision: card.Revision}})
+			}
+		}
+		k, err = derive("box-keys")
+		if err != nil {
+			return err
+		}
+		d.keys, err = newKeyFile(path+keySuffix, dir, k, d.identity.ID)
+		clear(k)
+		if err != nil {
+			return err
+		}
 		if create {
 			return Put(t, meta, "profile", profile)
-		}
-		name, ok, err := Get[string](t, meta, "profile")
-		if err != nil || !ok || name != profile {
-			return p.ErrAuth
 		}
 		return nil
 	})
 	if err == nil && create {
 		err = syncDir(path)
 	}
+	if err == nil && restoring == nil && !options.archiveOnly {
+		err = d.keys.configure(d.identity, card)
+	}
 	if err != nil {
-		db.Close()
+		d.Close()
 		return nil, err
 	}
 	return d, nil
 }
 
 func (d *DB) Identity() *p.Identity { return d.identity }
-func (d *DB) Close() error          { return d.db.Close() }
+func (d *DB) Close() error {
+	if d.keys != nil {
+		d.keys.close()
+	}
+	return d.db.Close()
+}
 func (d *DB) snapshot(w io.Writer) error {
 	return d.db.View(func(tx *bolt.Tx) error { _, err := tx.WriteTo(w); return err })
 }

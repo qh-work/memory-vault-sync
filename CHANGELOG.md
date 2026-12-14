@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.0.0-alpha.1
+
+Breaking peer and storage release. Upgrade both endpoints, relays and directories together. Named profiles live in a separate v2 directory. Existing v1 profiles, keys, backups, packets and contacts stay on their original version. There is no in-place conversion. Verify new IDs and pair again.
+
+- Require TLS 1.3 X25519MLKEM768 and mutual Ed25519 + ML-DSA-65 proofs bound to each connection. Reject classical-only sessions and v1 negotiation. Refresh TLS certificates on long-running hosts without changing the peer ID.
+- Use hybrid X-Wing HPKE for direct and relayed envelopes, including relay pairing. Require both signatures on records, cards, invitations, packets and saved receipts. Content-based IDs keep retries stable across re-signing.
+- Schedule independent weekly receive keys on 30-day contact cards, with seven days of overlap for delayed mail. Exclude those keys from backups. Restore keeps the signing ID and saved receipts. Publish a higher card and renew before resuming communication.
+- Keep the model-facing tools and permissions unchanged. Add host-only `invite --out NEW_FILE` for terminals that truncate long private invitations. Charge the larger signatures against mailbox quotas and include updated capacity measurements.
+- Publish complete authenticated backups with no overwrite. The local admin can request a fresh card revision after restoring an older snapshot. A Linux test exercises offline notes and recovery with socket creation denied.
+- Publish a synthetic cross-language vector and negative tests for wrong keys, downgrade, replay, window boundaries, failure to persist keys, restore, and invalid hybrid components.
+
+Use only low-risk data. See [security limits](SECURITY.md) and [operator instructions](docs/OPERATIONS.md).
+
 ## v1.0.0-alpha.2
 
 - Hosts can start with `vault mcp --profile mini --notes`, a local-notes MCPB package or one literal standard-input operation. `--brief` returns a single complete local candidate or withholds the body for review or a miss. The model needs no shell, keys or network access.

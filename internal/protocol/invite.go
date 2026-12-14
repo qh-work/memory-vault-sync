@@ -11,8 +11,8 @@ import (
 // operators' private channel, never in prompts, argv, logs, notes or mail.
 const (
 	InviteTTL    = 5 * time.Minute
-	MaxInvite    = 2048
-	invitePrefix = "mv1."
+	MaxInvite    = 36 * 1024
+	invitePrefix = "mv2."
 )
 
 type Offer struct {
@@ -29,8 +29,8 @@ type Invitation struct {
 }
 
 func (i *Identity) Invite(card Card, expect, via string, now time.Time) (string, error) {
-	if card.ID != i.ID {
-		return "", ErrAuth
+	if err := i.VerifyOwnCard(card, now.Unix()); err != nil {
+		return "", err
 	}
 	o := Offer{card, RandomID(), now.Add(InviteTTL).Unix(), expect, via}
 	sig, err := i.sign("invite", o)
@@ -45,7 +45,11 @@ func (i *Identity) Invite(card Card, expect, via string, now time.Time) (string,
 	if err != nil {
 		return "", err
 	}
-	return invitePrefix + base64.RawURLEncoding.EncodeToString(raw), nil
+	token := invitePrefix + base64.RawURLEncoding.EncodeToString(raw)
+	if len(token) > MaxInvite {
+		return "", ErrCapacity
+	}
+	return token, nil
 }
 
 func (inv Invitation) verify(now int64) error {
@@ -110,7 +114,7 @@ func (i *Identity) SealPair(inv Invitation, token string, card Card, now time.Ti
 		card.ID != i.ID || card.Router || len(card.Endpoints) != 0 {
 		return Packet{}, ErrAuth
 	}
-	if err := card.Verify(now.Unix()); err != nil {
+	if err := i.VerifyOwnCard(card, now.Unix()); err != nil {
 		return Packet{}, err
 	}
 	return i.sealValue(inv.Card, pairReply{Digest([]byte(token)), card}, int64(InviteTTL/time.Second), now, "hpke-pair")

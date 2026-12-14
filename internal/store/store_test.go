@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -163,5 +164,60 @@ func TestPrivateFiles(t *testing.T) {
 		if _, err := Key(path); err != p.ErrAuth {
 			t.Fatal("hard link")
 		}
+	}
+}
+
+func TestStageRejectsSubstitutedTemporaryFile(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "state")
+	tmp, err := stage(dest, ".staged-*", func(w io.Writer) error {
+		_, err := io.WriteString(w, "original")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp.name, tmp.name+".held"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tmp.name, []byte("unrelated"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := tmp.installNew(dest); !errors.Is(err, p.ErrAuth) {
+		t.Fatal("published a substituted temporary file", err)
+	}
+	if err := tmp.remove(); !errors.Is(err, p.ErrAuth) {
+		t.Fatal("removed a substituted temporary file", err)
+	}
+	if got, err := os.ReadFile(tmp.name); err != nil || string(got) != "unrelated" {
+		t.Fatal("unrelated file changed", err)
+	}
+}
+
+func TestKeyFileRejectsInvalidStateWithoutALocalCard(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "private", "vault.db")
+	key := make([]byte, 32)
+	rand.Read(key)
+	db, err := Open(path, key, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, size := range []int{0, maxKeyBytes + 1} {
+		if err := db.keys.persist(make([]byte, size)); !errors.Is(err, p.ErrCorrupt) {
+			t.Fatal("invalid key state size accepted", size, err)
+		}
+	}
+	// Even a valid tag must not bypass the protocol's schedule validation.
+	if err := db.keys.persist([]byte{1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if reopened, err := Open(path, key, false); !errors.Is(err, p.ErrCorrupt) {
+		if reopened != nil {
+			reopened.Close()
+		}
+		t.Fatal("accepted malformed authenticated receive keys", err)
 	}
 }

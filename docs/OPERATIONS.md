@@ -2,9 +2,15 @@
 
 普通模型只需看 [一页操作说明](../AI_START_HERE.md)。本文面向安装程序、持有密钥和决定授权的人。命令示例从解压目录执行。Windows 把 `./vault` 换成 `.\vault.exe`。
 
+## 升级到 v2
+
+请先保存旧版本、原始解锁文件和可验证备份。v2 使用独立目录，新身份需要重新核对。原有数据库、名片、邀请、备份和排队密文仍属于原版本。即使配置名相同，v2 初次使用也是新库，MCPB 同样如此。旧版数据可用对应程序离线查看。不要把旧文件移进 v2 目录，也不要让两代程序共写一个路径。
+
+通信双方及使用的中继和目录都需要升级。v2 只接受混合 TLS 密钥交换和双签名身份验证。消息另用 ML-KEM-768 与 X25519 的混合 HPKE 加密。模型无需新工具和密钥权限。加密覆盖正文，通信元数据和本机系统管理员仍在信任边界内。
+
 ## 下载
 
-从 [v1.0.0-alpha.2](https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
+从 [v2.0.0-alpha.1](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.1) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
 
 | 系统 | x86-64 | ARM64 |
 |---|---|---|
@@ -12,11 +18,11 @@
 | macOS | `darwin-amd64` | `darwin-arm64` |
 | Windows | `windows-amd64` | `windows-arm64` |
 
-例如 Linux x86-64 使用 `memory-vault-v1.0.0-alpha.2-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录，在对应版本源码中运行完整校验。
+例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.1-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录，在对应版本源码中运行完整校验。
 
 ### MCPB 安装
 
-支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v1.0.0-alpha.2-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
+支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.1-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
 
 这些包没有应用商店签名或公证。若客户端限制未签名扩展，使用 ZIP 和下方标准输入输出配置即可。相同系统用户默认复用同一 `mcpb-notes`，不要让多个客户端同时占用它。更换安装包不会轮换身份，也不会删除现有数据。不同信任范围请用 ZIP 分配独立的配置。
 
@@ -77,7 +83,9 @@ MCP 使用 JSON-RPC 2.0 标准输入输出。`recall` 只需 `query`，`remember
 
 ### 配置目录和隔离
 
-`--profile mini` 对应主目录下的 `.memory-vault/data/v-mini/vault.db` 和 `.memory-vault/keys/v-mini.key`。名称使用小写字母开头，后续可含数字、下划线或短横线，总长至多 32。这里的配置名只是选择本地数据库的快捷方式。不同信任范围使用不同数据库和系统权限。
+`--profile mini` 对应主目录下的 `.memory-vault/v2/data/v-mini/vault.db` 和 `.memory-vault/v2/keys/v-mini.key`。名称使用小写字母开头，后续可含数字、下划线或短横线，总长至多 32。这里的配置名只是选择本地数据库的快捷方式。不同信任范围使用不同数据库和系统权限。
+
+生成联系人名片时，宿主在数据库旁创建加密文件 `vault.db.keys`，保存独立随机生成的收信密钥。本地笔记配置无需这个文件。不要单独删改或从旧快照替换它。已经签发名片的配置在缺少该文件、内容损坏或与名片不符时拒绝打开。只要资料库和解锁文件仍完整，就能用只读命令 `vault backup` 另存本地记录，再恢复到全新目录。该命令不访问、修复或清理轮换密钥。
 
 使用 `--state DIR --key-file FILE` 时需要先执行 `init`，再用 `--allow recall,remember` 选择权限。单独的 `--notes` 快捷方式要求命名配置。生产环境建议把密钥放在单独挂载的受保护目录。密钥文件是 32 个随机字节，必须在状态目录之外。新建时使用私有目录和文件，Unix 下对应 0700 和 0600。Windows 需要操作者限制 NTFS ACL。不要让密钥和备份一起进入共享盘、仓库、聊天或模型上下文。
 
@@ -89,13 +97,15 @@ MCP 使用 JSON-RPC 2.0 标准输入输出。`recall` 只需 `query`，`remember
 
 以下操作由可信宿主执行。先用两个新配置在同一台机器尝试。全部模型工具均无配对权限。
 
-1. A 在自己的终端运行 `./vault invite --profile alice --as blue`。它打印一行以 `mv1.` 开头的私密邀请并等待五分钟。
-2. B 在另一终端运行 `./vault pair --profile bob --as green`。经可信的私密渠道接收一整行邀请并从标准输入粘贴，按回车。不要把邀请发进模型、公开网页、命令行参数或日志。知道公钥时，双方分别用 `--expect 对方公开ID` 进一步固定身份。否则邀请属于持有者，未核实的转发者可能换成自己的邀请。
+1. A 执行 `./vault invite --profile alice --as blue --out "$HOME/.memory-vault/v2/handoff/blue.invite"`。收到 `{"ready":true}` 后保持运行。它只在私有目录新建文件，不能覆盖已有文件。邀请五分钟内有效。
+2. B 在同机同账号的另一终端执行 `./vault pair --profile bob --as green < "$HOME/.memory-vault/v2/handoff/blue.invite"`。跨设备请通过认证的私密渠道传递文件。已知公钥时，双方分别加 `--expect 对方公开ID`。任何能拿到邀请并连上 A 的人都可能先行兑换。配对或超时后移除临时文件。
 3. 两端都应返回 `paired` 和对方公开 `id`。核对后，A 启动 `./vault agent --profile alice --chat blue`，B 启动 `./vault agent --profile bob --chat green`。把 `agent` 换成 `mcp` 可给宿主两个工具。`--chat` 开启已保存范围内的网络，双向文本授权只限这一位联系人。需要记忆时可同时给 `--notes`，此时要考虑模型转发笔记的风险。
 4. A 输入 `{"send":"下周见"}`，B 输入 `{"receive":true}`。非空回复的 `next` 可作为下次的 `after`，收件游标只计算该联系人。每次最多展示两条，读取不删除。消息可能乱序。宿主可用完整接口消费已处理的信件。
 5. 关闭常驻进程后可以改用下方单次模式。完成示例后再撤销授权。
 
-默认监听本机回环地址，首次分配空闲端口并保存。`--chat` 重启时需要该端口仍可用。同一私网的两台设备分别在 `invite` 和 `pair` 加上 `--scope lan --listen 本机私网IP:0`。直连要求两边有路由、IP 与连接来源相符。IP 改变或名片到期（最长 30 天）时，A 运行 `./vault invite --profile alice --as blue --renew`。`--renew` 内置原身份校验，不能同时加 `--expect`。B 用原短名再执行 `pair`。双方保留原网络范围，跨设备时带上新的本地监听地址，使用中继时带上原 `--via`。若中继名片已过期，请先按原授权刷新。续约不能恢复已撤销的联系人。若确认回包丢失或写盘失败，可能只完成一侧。先核对双方公开 ID，再用同一短名和 `--expect` 重做。发现身份不符先撤销。
+省略 `--out` 时，宿主把以 `mv2.` 开头的一整行写到标准输出。请使用私密管道。邀请最长 36 KiB，直接粘贴到终端可能被静默截断。避免把邀请及其证明放入提示词、公开网页、命令参数、笔记或日志。续约请另选新文件名。Windows PowerShell 可以在同一私有目录用 `Get-Content -LiteralPath .\blue.invite | .\vault.exe pair --profile bob --as green` 读取单行 ASCII 邀请。
+
+默认监听本机回环地址，首次分配空闲端口并保存。`--chat` 重启时需要该端口仍可用。同一私网的两台设备分别在 `invite` 和 `pair` 加上 `--scope lan --listen 本机私网IP:0`。直连要求两边有路由、IP 与连接来源相符。IP 改变或名片到期（最长 30 天）时，A 运行 `./vault invite --profile alice --as blue --renew --out "$HOME/.memory-vault/v2/handoff/renew.invite"`。`--renew` 内置原身份校验，不能同时加 `--expect`。B 用原短名再执行 `pair`。双方保留原网络范围，跨设备时带上新的本地监听地址，使用中继时带上原 `--via`。若中继名片已过期，请先按原授权刷新。续约不能恢复已撤销的联系人。若确认回包丢失或写盘失败，可能只完成一侧。先核对双方公开 ID，再用同一短名和 `--expect` 重做。发现身份不符先撤销。
 
 单次模式适合只有一种权限的上游。发送完成后进程会退出，`queued` 或 `stored` 可由常驻发送端自动补投。也可带不变的请求键和原文再次执行单次发送，任务到达重试时间后才会再尝试投递。直连新来信需要常驻接收端监听。单次读取展示本地已保存的信件，经过中继时额外尝试一次有界拉取，离线缓存会标 `offline` 和 `partial`。
 
@@ -145,7 +155,7 @@ b.call("trust", expected=alice, card=a.call("card"), allow={"receive": True, "im
 | `remember` | `request,kind,text`，可选 `tags,related,supersedes,conflicts`。关联项填已有记录 ID 的数组。仅用 `kind=correction` 不会替换旧记录，需指定 `supersedes`。这些关系不随记录发送 |
 | `inspect` / `recall` | 按 `id` 查看签名和关系，或以 `query,limit` 搜索，最多 16 条 |
 | `receive` | `after,limit`，按本地入箱序号分页，最多 6 条。不会自动消费 |
-| `send` | `request,to,text`，可选 `reply_to,ttl,memories`。`run --send` 限文本，`--admin` 可选自己的原始记录 ID，最多 4 条 |
+| `send` | `request,to`，可选 `reply_to,ttl`。`run --send` 需要 `text` 且不能附加记录。`--admin` 可发送 `text`、`memories` 或两者，记录限自己写的原始记录 ID，最多 4 条 |
 | `progress` / `retry` | `id` 为消息 ID。查询完全本地。重试要求已开网络及 `--admin` 或 `--send` |
 | `sync` | 已开启网络时执行一次有界同步。`limit` 为 1 至 64，默认 16。收发分别有工作预算 |
 
@@ -153,12 +163,12 @@ b.call("trust", expected=alice, card=a.call("card"), allow={"receive": True, "im
 
 | 操作 | 参数与行为 |
 |---|---|
-| `card` / `peer` | 生成自己的签名卡片，或用 `id` 查询已授权联系人。生成卡片时使用当前监听或通告地址 |
+| `card` / `peer` | 生成自己的签名卡片，或用 `id` 查询已授权联系人。使用当前监听或通告地址。仅管理员可传 `renew:true` 强制签发更高修订号 |
 | `trust` | `expected,card,allow`，可选 `via,replicas,restore`。`restore:true` 才能明确恢复撤销过的联系人 |
 | `revoke` | 按 `id` 撤销当前本地权限。旧授权下的排队消息不会因重新授权而恢复发送 |
 | `accept` / `consume` | `accept` 用 `id,memories` 导入收到的精确记录子集。`consume` 用 `id` 删除该条收件内容 |
 | `sharing` / `cancel` / `forget` | `sharing` 用记忆 ID 列出最早 32 条待发引用。`cancel` 用消息 ID 停止后续尝试。`forget` 用记忆 ID 逻辑删除本地内容，有待发引用则返回 `busy` |
-| `lane` | 在中继上为 `from,to` 设置 `until,items,bytes`，三个额度均为 0 时撤销 |
+| `lane` | 在中继上为 `from,to` 设置 `until,items,bytes`。有效期最多 90 天，1 至 16,384 项，8,541 字节至 256 MiB，三者均为 0 时撤销 |
 | `lookup` / `announce` | 查找 `id`，或主动发布自己的卡片。可选 `spread` 为 1 至 3。发布还可选 `copies`，范围 1 至 8，默认为 5 |
 | `join` / `refresh` | 志愿路由节点联系入口，或轮换检查已学习邻居。普通记忆节点不需要它们 |
 | `sweep` | 手动回收过期项目，`limit` 默认为 128，最大 512 |
@@ -181,6 +191,10 @@ b.call("trust", expected=alice, card=card_a, allow={"receive": True}, via=[relay
 
 直连不可用时只使用冻结在消息上的已授权中继。收件方可以不监听，改用 `--network --sync-every 10s`。空信箱会逐步延后下次后台轮询，最长约五分钟，再加定时器间隔和信箱轮换时间。显式 `sync` 会立即尝试选中的信箱。`stored` 表示中继报告暂存，`saved` 才有目的端签名。`blocked`、`cancelled_unconfirmed`、`expired_unconfirmed` 表示本端不会继续发送，无法排除先前已送达。
 
+中继每条队列记录按 1,024 字节元数据、5,357 字节签名加实际密文字节数计费。最小一封占 8,541 字节，配额小于这个数会被拒绝。确认后仅保留 6,381 字节的回执与元数据额度，过期清理后释放。索引、Base64 和数据库页还会占用额外空间。请用实际磁盘监测和限额管理物理用量。续期或撤销授权不清除旧用量。每个中继总计上限为 65,536 项和 512 MiB。
+
+本地待发上限为 32,768 条和 256 MiB。中继暂存后仍占本地额度，直到重试或同步确认终态，或宿主明确取消。未消费收件箱最多 16,384 条和 256 MiB，单发送者最多用 32 MiB。两者按密文长度加 5,357 字节计费。收件箱满时收件人不签收，请先消费，再在有效期内重试。防重记录最多 65,536 条，每发送者最多 4,096 条，须满足已消费和过期清理两个条件才能释放。
+
 ### NAT
 
 用 `python3 examples/relay.py ./vault` 在本机试跑[中继示例](../examples/relay.py)，需要 Python 3.10 或更新版本。它使用回环地址和三个临时身份，先建立双向限额，再通过一次私密邀请配对。接收端离线时先得到 `stored`，重启中继、拉取信件后才得到 `saved`。这个演示与下文的 Linux NAT 实验分开。
@@ -188,11 +202,11 @@ b.call("trust", expected=alice, card=card_a, allow={"receive": True}, via=[relay
 两端无法入站时，先为两个独立配置分别 `init`。双方通过可信渠道核对同一中继的 ID 和名片。只给中继执行 `trust` 并授予 `allow={"relay": True}`。不要预先对另一方执行 `trust`，已有手动联系人不能自动转为短名联系人。中继操作者为两个方向分别设置 `lane`。每次发信时授权均须覆盖该消息的整个有效期，`--chat` 默认为 24 小时。随后在各自宿主使用如下命令，`RELAY_ID` 为已核对的中继公开身份，示例采用公网范围。
 
 ```sh
-./vault invite --profile edgea --as blue --scope internet --via "$RELAY_ID"
-./vault pair --profile edgeb --as green --scope internet --via "$RELAY_ID"
+./vault invite --profile edgea --as blue --scope internet --via "$RELAY_ID" --out ./private/relay.invite
+./vault pair --profile edgeb --as green --scope internet --via "$RELAY_ID" < ./private/relay.invite
 ```
 
-仍只需传递一次邀请。配对应答经端到端加密和签名确认，使用中继共享信箱，不进入终端普通收件箱。它会占用一项应答方到邀请方的额度，确认后仍须保留回执到过期清理。请给普通消息另留名额和字节预算。之后仍用 `--chat`，两端均无需监听。邀请不会授予中继权限、创建额度或选用陌生服务器。若中继位于可路由私网，双方按地址选择 `--scope lan`。下表也列出使用底层接口的选项。
+仍只需传递一次邀请。配对应答经端到端加密和签名确认，使用中继共享信箱，不进入终端普通收件箱。它会占用一项应答方到邀请方的额度，建议为配对应答单独预留至少 32 KiB，确认后仍须保留回执到过期清理。请给普通消息另留名额和字节预算。应答自封装起有效 300 秒，中继授权需覆盖这段时间，不能仅到邀请截止时刻。之后仍用 `--chat`，两端均无需监听。邀请不会授予中继权限、创建额度或选用陌生服务器。若中继位于可路由私网，双方按地址选择 `--scope lan`。下表也列出使用底层接口的选项。
 
 | 条件 | 最短路径 |
 |---|---|
@@ -209,20 +223,28 @@ b.call("trust", expected=alice, card=card_a, allow={"receive": True}, via=[relay
 
 `--directory N` 开放公开名片目录，容量最高 100 万。`--router` 另行选择成为志愿路由节点，必须配置目录和监听。使用 `trust` 给互相独立的入口授予 `router`。只有允许公开介绍该手动入口时才同时授予 `introduce`。志愿路由节点通过 `join` 学习其它自愿参与者。第一个节点可以单独启动，后来的节点从已核对入口加入。
 
-终端可以用 `announce` 公开自己的签名卡片，用 `lookup` 按已知身份定位。结果不能替代独立核对和本地授权。卡片最长有效 30 天。对方换地址或到期时，用新卡片和完整权限重新 `trust`。同一身份不接受旧修订号或不同加密公钥。
+终端可以用 `announce` 公开自己的签名卡片，用 `lookup` 按已知身份定位。结果不能替代独立核对和本地授权。卡片最长有效 30 天。对方换地址或到期时，用新卡片和完整权限重新 `trust`。同一身份拒绝较旧修订，修订号相同时名片内容必须完全一致。新修订允许更新收信公钥，身份仍绑定两种签名公钥。
 
 `--route-every 30m` 让志愿路由定期复查邻居并重新加入。`--announce-every 24h` 定期向目录发布自己的卡片。这两个选项分别启用，首次执行在一个周期后。`--sync-every` 只处理信件和到期回收。当前台无需标准输入时，用 `serve --listen IP:PORT` 加相应选项，启动时输出自己的卡片。若只需与已知联系人通信，可以完全省略目录。
 
+## 密钥轮换
+
+名片携带未来 30 天内各周的收信公钥，收发双方按消息创建时间选用。每 604,800 秒换一把独立随机钥匙。前一把多留七天，保证最后发出的长时效消息仍有机会送达。无需双方同时上线，平时不用每周配对。常驻宿主定期清理，关机期间不会清理，下次启动时补做。时钟错跳可能提前移除需要的钥匙，回拨也不能找回它们。
+
+这项保护针对被截留的历史密文。泄露当前收信密钥文件及解锁材料可能影响尚未清理的窗口和已预生成的后续窗口。已保存的笔记和收件历史仍能用资料库密钥读取。旧系统快照也可能保留收信密钥。请参阅[安全说明](../SECURITY.md)。
+
 ## 备份和恢复
 
-关闭占用数据库的进程。备份覆盖完整的加密状态，包括已有信任、待发任务与历史收件。保管好独立的密钥文件，没有它无法恢复。以下示例假设备份目录由当前用户独占。
+关闭占用数据库的进程。备份包含身份所需的盐值、已有信任、待发任务、笔记、已保存回执与历史收件。轮换收信密钥保存在独立文件中，明确排除在备份之外。保管好独立的密钥文件，没有它无法恢复。以下示例假设备份目录由当前用户独占。
 
 ```sh
 ./vault backup --profile mini --out ./backups/mini.vault
-./vault restore --state ./recovered --key-file "$HOME/.memory-vault/keys/v-mini.key" --from ./backups/mini.vault
-./vault agent --state ./recovered --key-file "$HOME/.memory-vault/keys/v-mini.key"
+./vault restore --state ./recovered --key-file "$HOME/.memory-vault/v2/keys/v-mini.key" --from ./backups/mini.vault
+./vault agent --state ./recovered --key-file "$HOME/.memory-vault/v2/keys/v-mini.key"
 ```
 
-恢复必须使用原密钥，目标必须是尚不存在的数据库文件。目标文件系统需支持硬链接。恢复前验证整个归档的 HMAC。核对恢复后的身份，先离线检查授权、撤销记录、待发任务和备份时间。旧快照可能复活过期的本地决定或重复外部动作。不要让同一身份的两个分叉同时上线。历史版本数据库没有迁移入口。
+备份和恢复的目标文件必须尚不存在，所在文件系统须支持硬链接。备份先在目标目录写完并同步临时文件，再建立最终文件名。异常中断后可能留下私有的 `.backup-*.tmp`。恢复必须使用原密钥。恢复前验证整个归档的 HMAC。核对恢复后的身份，先离线检查授权、撤销记录、待发任务和备份时间。旧快照可能恢复此后已撤销的授权及已取消任务。按独立记录核对并补做撤销或取消，再启用会自动同步的 `--chat` 或网络服务。无法核实时，先留在离线模式。不要让同一身份的两个分叉同时上线。历史版本数据库没有迁移入口。
+
+恢复后先检查本机时钟。恢复的身份不变，旧收信名片失效。重新生成名片并让联系人更新授权卡片，已配对的联系人使用原别名续约，公开节点还须重新发布。修订号取上次加一和当前 Unix 秒乘 1,024 中较大的值。如果对方保存的修订号相同或更高，先核对时钟。待当前 Unix 秒乘 1,024 超过对方保存的修订号后，在 `run --admin` 输入 `{"op":"card","args":{"renew":true}}`，再交换新名片。普通 `card` 请求可能返回缓存。切勿放宽身份校验。旧消息如果已经入箱、回执也在备份内，且有效期、权限和路径仍符合，可原样重发回执。此前没有收到的旧密文无法解密。双方先核对是否已交付，再确定是否重新发送。
 
 `forget` 和 `consume` 只改变当前逻辑数据。之前的备份、文件系统快照、数据库空闲页、其它设备和已经发出的副本仍可能保留历史内容。更多边界见 [安全说明](../SECURITY.md)。

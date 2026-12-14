@@ -1,0 +1,385 @@
+{
+  "scope": "Same bilingual templates, new synthetic identifiers per seed. Seed 401729 is the run in measurement.json.",
+  "vault_sha256": "41d355ce3e1d1e250660d704887bb2e1a94fecc30ce6813aa9f21955f6e1e62a",
+  "model": "Qwen2.5-0.5B-Instruct Q4_K_M",
+  "runtime": "llama.cpp b13171 CPU",
+  "totals": {
+    "cases": 130,
+    "paired_texts_saved": 20,
+    "hit_at_1": 60,
+    "answerable_memory": 60,
+    "reference_codes_in_evidence": 50,
+    "evidence_items": 50,
+    "reviews_required_and_returned": 40,
+    "missing_required_and_returned": 20,
+    "extra_reviews": 20,
+    "model_calls": 50,
+    "model_correct": 50,
+    "model_exact": 41,
+    "correct": 110,
+    "exact": 101,
+    "wrong_codes": 0
+  },
+  "trials": [
+    {
+      "seed": 401729,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "H872",
+          "answer": "H872",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "S121",
+          "answer": "S121",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "K539",
+          "answer": "K539",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "M682",
+          "answer": "machine M682",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "D159",
+          "answer": "D159",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401730,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "S211",
+          "answer": "S211",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "T482",
+          "answer": "T482",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "P816",
+          "answer": "P816",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "R857",
+          "answer": "machine R857",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "N153",
+          "answer": "N153",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401731,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "U654",
+          "answer": "U654",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "G299",
+          "answer": "G299",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "Q709",
+          "answer": "Q709",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "U778",
+          "answer": "machine U778",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "P551",
+          "answer": "P551",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401732,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "C871",
+          "answer": "C871",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "V606",
+          "answer": "V606",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "P256",
+          "answer": "P256",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "X226",
+          "answer": "machine X226",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "V592",
+          "answer": "V592",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401733,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "X545",
+          "answer": "X545",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "Z968",
+          "answer": "Z968",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "N970",
+          "answer": "N970",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "H625",
+          "answer": "machine H625",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "Z473",
+          "answer": "Z473",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401734,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "H594",
+          "answer": "H594",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "N717",
+          "answer": "N717",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "H576",
+          "answer": "H576",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "M832",
+          "answer": "machine M832",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "T194",
+          "answer": "T194",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401735,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "W922",
+          "answer": "W922",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "S583",
+          "answer": "S583",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "B130",
+          "answer": "B130",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "T962",
+          "answer": "machine T962",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "W207",
+          "answer": "W207",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401736,
+      "correct": 11,
+      "exact": 11,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "V193",
+          "answer": "V193",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "M829",
+          "answer": "M829",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "U140",
+          "answer": "U140",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "Q270",
+          "answer": "Q270",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "F353",
+          "answer": "F353",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401737,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "G579",
+          "answer": "G579",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "V700",
+          "answer": "V700",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "F309",
+          "answer": "F309",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "J602",
+          "answer": "machine J602",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "X392",
+          "answer": "X392",
+          "tokens": 67
+        }
+      }
+    },
+    {
+      "seed": 401738,
+      "correct": 11,
+      "exact": 10,
+      "extra_review_cases": [
+        "literal.en",
+        "variant.en"
+      ],
+      "model_answers": {
+        "literal.zh": {
+          "expected": "D784",
+          "answer": "D784",
+          "tokens": 62
+        },
+        "variant.zh": {
+          "expected": "M686",
+          "answer": "M686",
+          "tokens": 66
+        },
+        "replace.zh": {
+          "expected": "S615",
+          "answer": "S615",
+          "tokens": 60
+        },
+        "replace.en": {
+          "expected": "C622",
+          "answer": "machine C622",
+          "tokens": 56
+        },
+        "mail.zh": {
+          "expected": "H244",
+          "answer": "H244",
+          "tokens": 67
+        }
+      }
+    }
+  ]
+}

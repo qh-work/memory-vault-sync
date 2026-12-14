@@ -13,7 +13,7 @@ func TestInviteIsBoundToIdentityRouteAndDeadline(t *testing.T) {
 	now := time.Unix(1800000000, 0)
 	card, _ := a.Card([]string{"127.0.0.1:7045"}, 1, now)
 	token, err := a.Invite(card, b.ID, "", now)
-	if err != nil || len(token) > MaxInvite || !strings.HasPrefix(token, "mv1.") {
+	if err != nil || len(token) > MaxInvite || !strings.HasPrefix(token, "mv2.") {
 		t.Fatal(err)
 	}
 	inv, err := b.ReadInvite(token, a.ID, "", now.Unix())
@@ -56,7 +56,7 @@ func TestInviteIsBoundToIdentityRouteAndDeadline(t *testing.T) {
 	if _, err := a.Invite(card, a.ID, "", now); err == nil {
 		t.Fatal("self invitation")
 	}
-	if Text("copy "+token, 4096) != ErrPrivate || Text(token[:48], 64) != ErrPrivate {
+	if Text("copy "+token, MaxInvite+5) != ErrPrivate || Text(token[:48], 64) != ErrPrivate || Text("mv1."+token[4:48], 64) != ErrPrivate {
 		t.Fatal("invitation accepted as text")
 	}
 }

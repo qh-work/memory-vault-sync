@@ -33,8 +33,8 @@ vault remember --profile NAME [--topic NAME] [--aka WORDS]   Read one note from 
 vault recall   --profile NAME [--brief]                      Read one query from stdin
 vault send     --profile NAME --chat NAME [--request KEY]    Read one approved text
 vault receive  --profile NAME --chat NAME [--after CURSOR]   Preview one page
-vault invite   --profile NAME --as NAME [--expect ID | --renew] [--scope SCOPE] [--listen IP:PORT | --via ID]
-vault pair     --profile NAME --as NAME [same options except --renew]       Read invitation from stdin
+vault invite   --profile NAME --as NAME [--expect ID | --renew] [--scope SCOPE] [--listen IP:PORT | --via ID] [--out NEW_FILE]
+vault pair     --profile NAME --as NAME [same options except --renew and --out]       Read invitation from stdin
 vault unpair   --profile NAME --as NAME                      Revoke this contact
 vault agent   --profile NAME [--notes] [--chat NAME] [--allow recall,remember,receive,send] [--to NAME=ID]
 vault mcp     --profile NAME [same access options as agent]
@@ -49,7 +49,8 @@ Agent and MCP provide only recall unless the host explicitly adds tools.
 --notes creates a missing profile and grants local recall and remember.
 --brief shows one unambiguous local hit or a review/missing status.
 --chat selects one paired contact and enables two-way mail with automatic retries.
-Pair only over a private channel. Never put a live invitation into a prompt.
+Pair over a private channel. Pipe the invitation line or use --out in a private directory.
+The line is too long to paste into many terminals. Never put it into a prompt.
 Agent reads short JSON lines such as {"recall":"topic"}. MCP uses JSON-RPC.
 Run has a larger host API. Grant full permissions or import records only in run --admin.
 Network use is opt-in. Compact agents cannot start sync or change their tools.
@@ -151,6 +152,7 @@ func parse(command string, args []string) (settings, error) {
 	case "invite", "pair", "unpair":
 		choice(&c.as, "as", "")
 		if command == "invite" {
+			choice(&c.out, "out", "")
 			fs.BoolVar(&c.renew, "renew", false, "")
 		}
 		if command != "unpair" {
@@ -255,8 +257,8 @@ func parse(command string, args []string) (settings, error) {
 		if err != nil || !filepath.IsAbs(home) {
 			return c, p.ErrInvalid
 		}
-		c.state = filepath.Join(home, ".memory-vault", "data", "v-"+profile)
-		c.key = filepath.Join(home, ".memory-vault", "keys", "v-"+profile+".key")
+		c.state = filepath.Join(home, ".memory-vault", "v2", "data", "v-"+profile)
+		c.key = filepath.Join(home, ".memory-vault", "v2", "keys", "v-"+profile+".key")
 	}
 	if c.key == "" || c.state == "" ||
 		command == "serve" && c.listen == "" || (command == "backup" || command == "restore") && c.out == "" ||
@@ -327,8 +329,10 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		}
 	}
 	if create {
-		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
-			return os.ErrExist
+		for _, file := range []string{path, path + ".keys"} {
+			if _, err := os.Lstat(file); !errors.Is(err, os.ErrNotExist) {
+				return os.ErrExist
+			}
 		}
 		if err := s.GenerateKey(c.key); err != nil {
 			return err
@@ -346,6 +350,13 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		}
 		return output(out, map[string]string{"id": id, "version": p.Version})
 	}
+	if command == "backup" {
+		defer clear(key)
+		if err := s.BackupProfile(path, c.out, key); err != nil {
+			return err
+		}
+		return output(out, map[string]bool{"encrypted": true, "receive_keys": false})
+	}
 	db, err := s.Open(path, key, create)
 	clear(key)
 	if err != nil {
@@ -354,12 +365,6 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	defer db.Close()
 	if command == "init" {
 		return output(out, map[string]string{"id": db.Identity().ID, "version": p.Version})
-	}
-	if command == "backup" {
-		if err := db.Backup(c.out); err != nil {
-			return err
-		}
-		return output(out, map[string]bool{"encrypted": true})
 	}
 	if c.as != "" {
 		return pairCommand(ctx, db, c, command, in, out)
@@ -457,6 +462,10 @@ func serve(parent context.Context, db *s.DB, c settings, mode string, in io.Read
 	}
 	if c.listen != "" && (c.interval == 0 || c.interval > time.Minute) {
 		every("expiry", time.Minute, func() error { _, err := vault.Sweep(256); return err })
+	} else {
+		// A long-running notes-only host may have previously issued cards.
+		// This local cleanup is independent of network activity and timers.
+		every("keys", time.Minute, func() error { return db.Identity().RetireKeys(time.Now().Unix()) })
 	}
 	if c.chat != "" {
 		// Flush this contact's overdue work once at startup, with a short

@@ -4,7 +4,7 @@ Use synthetic fixtures and disposable directories. Keep operator authority out o
 
 ## Build and test
 
-The release toolchain is Go 1.27.5. Go module checksums are in `go.sum`. Python 3.10+ and Node 24 are used for client checks. There are no Python or npm runtime packages to install.
+The release toolchain is Go 1.27.5. Go module checksums are in `go.sum`. Client checks use Python 3.10+ and current Node 24 LTS (24.8+ with built-in ML-KEM and ML-DSA support). The independent envelope reader uses Node’s cryptography library and a published synthetic test seed. There are no Python or npm runtime packages to install.
 
 ```sh
 go mod verify

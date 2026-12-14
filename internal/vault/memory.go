@@ -94,7 +94,11 @@ func admitLabeled(tx *s.Tx, r p.Record, l Links, labels Labels, root string) err
 		return err
 	}
 	if ok {
-		if !slices.Equal(existing.Signature, r.Signature) {
+		// ML-DSA is randomized. A re-signed, identical verified claim is
+		// still one record and must not replace its existing graph edges.
+		if existing.ID != r.ID || existing.Author != r.Author || existing.Nonce != r.Nonce ||
+			existing.Created != r.Created || existing.Kind != r.Kind || existing.Text != r.Text ||
+			!slices.Equal(existing.Tags, r.Tags) {
 			return p.ErrConflict
 		}
 		return nil

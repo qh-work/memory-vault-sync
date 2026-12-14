@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"math/rand/v2"
 	"sync"
 	"time"
@@ -73,7 +72,7 @@ func diagnoseMisses(routers []*endpoint, misses []lookupMiss) *missStats {
 			}
 			err := r.db.View(func(tx *s.Tx) error {
 				c, ok, err := s.Get[p.Card](tx, "directory", tx.Blind("directory", m.want.ID))
-				live = ok && c.ID == m.want.ID && bytes.Equal(c.Signature, m.want.Signature) && c.Verify(now) == nil
+				live = ok && c.SameAddress(*m.want) && c.Verify(now) == nil
 				return err
 			})
 			if err != nil {
@@ -252,7 +251,7 @@ func (e *experiment) overlay(out *report, count, drop, entrances, copies, spread
 		if answer.Responded == 0 {
 			r.NoLiveSeed++
 		}
-		if answer.Found == nil || !bytes.Equal(q.b.card.Signature, answer.Found.Signature) {
+		if answer.Found == nil || !q.b.card.SameAddress(*answer.Found) {
 			out.Failed["unresolved"]++
 			misses = append(misses, lookupMiss{&q.b.card, answer.Responded > 0})
 			mu.Unlock()

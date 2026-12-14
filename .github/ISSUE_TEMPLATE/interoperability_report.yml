@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Release or commit and operating system
-      placeholder: v1.0.0-alpha.2 / Linux arm64
+      placeholder: v2.0.0-alpha.1 / Linux arm64
     validations:
       required: true
   - type: dropdown

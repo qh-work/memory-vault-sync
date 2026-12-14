@@ -14,15 +14,16 @@ h1{font-size:clamp(27px,4.4vw,44px);line-height:1.2;margin:34px 0 10px;letter-sp
 .controls,article,aside,details{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:22px}label{display:block;font-size:14px;font-weight:600}input,select{accent-color:var(--accent);font:inherit}select,input[type=number]{display:block;width:100%;min-width:0;border:1px solid var(--line);background:white;color:var(--ink);border-radius:8px;padding:9px 8px;margin-top:5px;font-size:15px}
 input[type=range]{margin:12px 0;width:100%;display:block}output,.v{font-variant-numeric:tabular-nums}.controls output{font-size:16px;color:var(--accent);font-weight:700}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:15px 12px;margin-top:16px}.hint,small{font-size:13px;color:var(--muted)}.controls .hint{margin-top:14px}.hint[role=alert]{color:#a43516}
+.pair label,.body>*{min-width:0}input[type=number]:invalid{border-color:#a43516}input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .hero{background:#102f3c;color:#f0fbfd;border:0;display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:28px}.hero .v{color:#88ecd4;font-size:clamp(24px,3.1vw,38px)}.hero p,.hero small{color:#c5dee4}.v{font-size:clamp(23px,2vw,30px);letter-spacing:-.025em;font-weight:680;line-height:1.5;margin:6px 0;overflow-wrap:anywhere}.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.cards h2{font-size:15px;font-weight:550;margin:0;color:var(--muted)}aside{background:var(--tint);border-color:#b5dacf}aside h2{color:var(--accent);margin-bottom:6px}aside p{color:#1a4a40}summary{cursor:pointer;font-weight:650}details{margin-top:18px}ul{padding-left:22px;margin-bottom:0}li{margin-top:8px}footer{margin-top:24px;font-size:13px;color:var(--muted)}
 @media(max-width:870px){main{padding:20px 16px}.body{grid-template-columns:1fr}.controls,article,aside,details{padding:18px}.hero{padding:22px}.pair{grid-template-columns:repeat(4,1fr)}}@media(max-width:590px){.pair{grid-template-columns:1fr 1fr}.hero,.cards{grid-template-columns:1fr}.cards{gap:10px}.hero .v{font-size:32px}.cards article{padding:16px 18px}}
 </style>
 </head>
 <body>
 <main>
-<header><span class="brand">MEMORY VAULT　/　01</span><button type="button" id="reset">恢复十万亿示例</button></header>
+<header><span class="brand">MEMORY VAULT　/　v2.0.0-alpha.1</span><button type="button" id="reset">恢复十万亿示例</button></header>
 <h1>智能体网络需要多少资源？</h1>
-<p>调整活跃率、公开比例和发信频率，估算全网负载。所有计算都在本地完成，数值来自假设，不能用来承诺实测容量。</p>
+<p>调整在线比例、正文大小和发信频率，对比中继积压密文和只保留回执时的资源需求。结果基于假设，实际容量需要压测。</p>
 <div class="body">
 <section class="controls" aria-label="参数">
 <h2>场景参数</h2>
@@ -30,29 +31,33 @@ input[type=range]{margin:12px 0;width:100%;display:block}output,.v{font-variant-
 <input type="range" id="power" min="6" max="18" step="1" value="13">
 <div class="between hint"><span>100 万</span><span>10¹⁸</span></div>
 <div class="pair" id="fields">
-<label>在线比例 %<input id="online" type="number" min="0" max="100" step="any" value="1"></label>
-<label>公开名片 %<input id="public" type="number" min="0" max="100" step="any" value="100"></label>
-<label>每条间隔 秒<input id="seconds" type="number" min=".1" max="86400" step="any" value="60"></label>
-<label>每条正文 KiB<input id="size" type="number" min=".1" max="16" step="any" value="2"></label>
-<label>名片副本数<input id="copies" type="number" min="1" max="8" step="1" value="5"></label>
-<label>目录利用率 %<input id="fill" type="number" min="1" max="100" step="any" value="50"></label>
-<label>走中继的信 %<input id="relay" type="number" min="0" max="100" step="any" value="1"></label>
-<label>中继副本数<input id="redundancy" type="number" min="1" max="3" step="1" value="2"></label>
-<label>有效期 分钟<input id="ttl" type="number" min="1" max="10080" step="1" value="1440"></label>
-<label>空信箱轮询 秒<input id="poll" type="number" min="5" max="86400" step="any" value="270"></label>
+<label>在线比例 %<input id="online" type="number" min="0" max="100" step="any" value="1" required></label>
+<label>公开名片 %<input id="public" type="number" min="0" max="100" step="any" value="100" required></label>
+<label>每条间隔 秒<input id="seconds" type="number" min="0.1" max="86400" step="any" value="60" required></label>
+<label>每条正文 KiB<input id="size" type="number" min="0.1" max="16" step="any" value="2" required></label>
+<label>名片副本数<input id="copies" type="number" min="1" max="8" step="1" value="5" required></label>
+<label>目录利用率 %<input id="fill" type="number" min="1" max="100" step="any" value="50" required></label>
+<label>走中继的信 %<input id="relay" type="number" min="0" max="100" step="any" value="1" required></label>
+<label>中继副本数<input id="redundancy" type="number" min="1" max="3" step="1" value="2" required></label>
+<label>有效期 分钟<input id="ttl" type="number" min="1" max="10080" step="1" value="1440" required></label>
+<label>空信箱轮询 秒<input id="poll" type="number" min="5" max="86400" step="any" value="270" required></label>
 </div>
-<p class="hint" id="error" role="alert" hidden>请按输入框的范围填写完整数值。</p>
-<p class="hint">假设每个在线身份都以相同频率发送一对一消息。公开名片和使用中继都由操作者选择。</p>
+<p class="hint" id="error" role="alert" hidden></p>
+<p class="hint">假设每个在线身份都以相同频率发送一对一纯文本消息。公开名片和使用中继都由操作者选择。</p>
 </section>
 <section aria-label="估算结果" aria-live="polite">
 <article class="hero">
 <div><p>全网每秒发信</p><div id="rate" class="v"></div><small id="active"></small></div>
-<div><p>单份正文总流量</p><div class="v" id="traffic"></div><small>未计握手、填充、重传、回执与中继</small></div>
+<div><p>单份密文与签名总流量</p><div class="v" id="signed"></div><small id="traffic"></small></div>
 </article>
 <div class="cards">
+<article><h2>直连部分双向流量</h2><div class="v" id="direct"></div><small id="exchange"></small></article>
+<article><h2>空轮询双向流量</h2><div class="v" id="idle"></div><small>每次 10,746 字节，假设没有分页游标</small></article>
 <article><h2>目录节点数下限</h2><div class="v" id="directories"></div><small id="slots"></small></article>
-<article><h2>名片逻辑存储</h2><div class="v" id="storage"></div><small id="writes"></small></article>
-<article><h2>中继节点数下限</h2><div class="v" id="relays"></div><small id="held"></small></article>
+<article><h2>名片存储预算</h2><div class="v" id="storage"></div><small id="writes"></small></article>
+<article><h2>中继实例下限 · 全部待确认</h2><div class="v" id="relays"></div><small id="queued"></small></article>
+<article><h2>中继实例下限 · 仅余回执</h2><div class="v" id="confirmed"></div><small id="receipts"></small></article>
+<article><h2>中继总槽数</h2><div class="v" id="held"></div><small id="charge"></small></article>
 <article><h2>空轮询请求量</h2><div class="v" id="polls"></div><small>假设每个在线身份只查询一个空中继信箱</small></article>
 </div>
 <aside>
@@ -63,13 +68,17 @@ input[type=range]{margin:12px 0;width:100%;display:block}output,.v{font-variant-
 </div>
 <details open><summary>估算依据与适用范围</summary>
 <ul>
-<li>每秒发信数等于身份总数乘在线比例，再除以每条间隔。正文使用二进制 KiB，网络流量和存储总量采用十进制单位。</li>
-<li>每个公开身份占用指定数量的目录槽，每槽按 1 KiB 做规划。每个目录最多可设 100 万个槽，假设每 15 天更新一次，每次写入还要读回验证。</li>
-<li>中继在投递后保留签名回执，直到消息过期。槽位需求按发信速率、走中继比例、副本数和有效秒数相乘，每台最多 65,536 个槽。字节配额、故障留量和写入速率可能要求更多容量。</li>
+<li>每秒发信数等于身份总数乘在线比例，再除以发信间隔。1 KiB 为 1,024 字节，流量和存储总量采用十进制单位。</li>
+<li>正文按 UTF-8 字节数向上取整，假设无需转义、没有附件或回复引用。加上 <code>{"text":""}</code> 的 11 字节和 4 字节长度后，向上填充到 1 KiB 的整数倍。X-Wing 与 AES-GCM 增加 1,136 字节，双签名字段含公钥共 5,357 字节。流量仅计一份原始密文和签名，未计信封头、Base64、握手、回执、重传和转发。</li>
+<li>直连与空轮询分别按每次独立连接计算。每次双方身份证明共 10,722 字节，请求与响应的长度字段共 8 字节。直连另计含签收回执的 JSON 固定部分 14,792 字节和 Base64 编码后的密文，时间戳按十位数计算。空轮询的请求与响应内容共 16 字节。</li>
+<li>双向流量均不含 TLS、TCP/IP、失败、重传和路由。直连估算只含未选中继的比例。单份密文已包含在直连传输中，两项不能相加。</li>
+<li>每个公开身份按副本数占用目录槽。每份名片包含 5 至 6 把各 1,216 字节的接收公钥和双签名，按 Base64 编码、最多三个端点及少量索引预留 20 KiB。每个目录最多 100 万槽，假设每 15 天更新一次，每次写入还要读回验证。</li>
+<li>中继总槽数等于发信速率、走中继比例、副本数和有效秒数的乘积。每槽计 1,024 字节元数据和一份双签名，待确认时另计密文。收到回执后释放密文，保留 6,381 字节直到过期。</li>
+<li>每个中继最多 65,536 槽，逻辑配额为 512 MiB。用配额除以每槽字节数，向下取整后与槽数上限取较小值。两种情形都假设均匀分配、到期即清理。名片预算和中继配额均未经磁盘实测，数据库开销、每对收发方的授权额度和写入速率都可能增加资源需求。</li>
 <li>单收件人的防重记录最多 65,536 条，同一发送者最多 4,096 条。假设消息即时消费且到期及时清理，仍需为突发、离线和时钟漂移留出余量。</li>
 <li>公开目录、收件服务和中继可部署在不同节点，也可以共用资源。各项下限不能直接相加。计算不含热点、路由查找、恶意流量和网络分区。</li>
 </ul></details>
-<footer>Memory Vault v1.0.0-alpha.2　·　数量级估算　·　无外部请求或数据保存</footer>
+<footer>Memory Vault　·　数量级估算　·　无外部请求或数据保存</footer>
 </main>
 <script id="math">
 function estimate(s) {
@@ -78,9 +87,25 @@ function estimate(s) {
   const rate = active / s.seconds;
   const slots = population * s.public / 100 * s.copies;
   const held = rate * (s.relay / 100) * s.redundancy * s.ttl * 60;
-  return { population, active, rate, slots, held, traffic: rate * s.size * 1024,
-    directories: Math.ceil(slots / (1e6 * s.fill / 100)), storage: slots * 1024,
-    writes: slots / (15 * 86400), relays: Math.ceil(held / 65536), polls: active / s.poll,
+  const body = Math.ceil(s.size * 1024);
+  const padded = Math.ceil((body + '{"text":""}'.length + 4) / 1024) * 1024;
+  const cipher = padded + 1136;
+  const signature = 5357;
+  const authAndFrames = 2 * (4 + signature) + 2 * 4;
+  const exchangeBytes = authAndFrames + 14792 + 4 * Math.ceil(cipher / 3);
+  const idleBytes = authAndFrames + 16;
+  const receiptBytes = 1024 + signature;
+  const liveBytes = receiptBytes + cipher;
+  const capacity = bytes => Math.min(65536, Math.floor(512 * 1024 ** 2 / bytes));
+  const liveSlots = capacity(liveBytes), receiptSlots = capacity(receiptBytes);
+  return { population, active, rate, slots, held, traffic: rate * body, signed: rate * (cipher + signature),
+    directories: Math.ceil(slots / (1e6 * s.fill / 100)), storage: slots * 20 * 1024,
+    writes: slots / (15 * 86400), polls: active / s.poll,
+    exchangeBytes, direct: exchangeBytes * rate * (1 - s.relay / 100),
+    idle: idleBytes * (active / s.poll),
+    liveBytes, receiptBytes, liveSlots, receiptSlots,
+    relays: Math.ceil(held / liveSlots), confirmed: Math.ceil(held / receiptSlots),
+    queued: held * liveBytes, receipts: held * receiptBytes,
     receiver: 65536 / s.ttl, sender: 4096 / s.ttl };
 }
 </script>
@@ -99,25 +124,37 @@ function volume(n) {
 }
 const inputs=[...document.querySelectorAll('input')];
 const put=(id,value)=>{byId(id).textContent=value;};
+const count=n=>n < 1e12 ? n.toLocaleString('zh-CN') : '约 '+amount(n);
 function refresh(){
-  const failed=inputs.some(field => field.value==='' || !field.validity.valid);
+  const population=amount(10 ** Number(byId('power').value));
+  put('population',population);
+  byId('power').setAttribute('aria-valuetext',population+' 个身份');
+  const failed=inputs.find(field => field.value==='' || !field.validity.valid);
   byId('error').hidden=!failed;
   if(failed){
-    for(const id of ['rate','active','traffic','directories','slots','storage','writes','relays','held','polls','warning']) put(id,'—');
+    put('error',failed.labels[0].textContent+' 需填写 '+failed.min+' 到 '+failed.max+' 之间的'+(failed.step==='1'?'整数':'数值')+'。');
+    for(const result of document.querySelectorAll('section[aria-live] [id]')) result.textContent='—';
     return;
   }
   const s=Object.fromEntries(inputs.map(field=>[field.id,Number(field.value)]));
   const n=estimate(s);
-  put('population',amount(n.population));
   put('rate',amount(n.rate)+' 条');
   put('active',amount(n.active)+' 个在线身份');
-  put('traffic',volume(n.traffic)+'/s');
-  put('directories',amount(n.directories));
+  put('signed',volume(n.signed)+'/s');
+  put('traffic','正文 '+volume(n.traffic)+'/s，未计外层编码与传输开销');
+  put('direct',volume(n.direct)+'/s');
+  put('exchange','每封含身份证明和签收共 '+count(n.exchangeBytes)+' 字节，未计 TLS');
+  put('idle',volume(n.idle)+'/s');
+  put('directories',count(n.directories));
   put('slots',amount(n.slots)+' 个名片槽');
   put('storage',volume(n.storage));
-  put('writes','平均每秒更新 '+amount(n.writes)+' 份');
-  put('relays',amount(n.relays));
-  put('held',amount(n.held)+' 个消息与回执槽');
+  put('writes','每份 20 KiB，平均每秒更新 '+amount(n.writes)+' 份');
+  put('relays',count(n.relays));
+  put('queued','每实例 '+count(n.liveSlots)+' 槽，合计占用 '+volume(n.queued)+' 逻辑配额');
+  put('confirmed',count(n.confirmed));
+  put('receipts','每实例 '+count(n.receiptSlots)+' 槽，合计占用 '+volume(n.receipts)+' 逻辑配额');
+  put('held',amount(n.held));
+  put('charge','每槽待确认时 '+count(n.liveBytes)+' B，确认后 '+count(n.receiptBytes)+' B');
   put('polls',amount(n.polls)+' 次/秒');
   put('warning','按当前有效期，单个收件人持续接收的理论上限约为每分钟 '+amount(n.receiver)+' 条，其中同一发送方最多约 '+amount(n.sender)+' 条。热门服务应按用户或业务拆分收件身份，并独立配置额度。');
 }

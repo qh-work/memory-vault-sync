@@ -87,7 +87,8 @@ func (e *experiment) fanin(out *report, contacts, active int) error {
 		}
 		if i < active {
 			senders = append(senders, a)
-			if err := r.SetLane(v.Lane{From: a.ID, To: b.ID(), Until: time.Now().Unix() + 86400, Items: 2, Bytes: 8192}); err != nil {
+			// Each signed, one-block packet needs just over 8 KiB of lane quota.
+			if err := r.SetLane(v.Lane{From: a.ID, To: b.ID(), Until: time.Now().Unix() + 86400, Items: 2, Bytes: 18 << 10}); err != nil {
 				return err
 			}
 		}

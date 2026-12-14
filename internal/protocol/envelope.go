@@ -57,12 +57,12 @@ func (i *Identity) Record(kind, text string, tags []string, now time.Time) (Reco
 	if err != nil {
 		return Record{}, err
 	}
-	return Record{c, Digest(sig), sig}, nil
+	return Record{c, valueID("memory", c), sig}, nil
 }
 
 func (r Record) Verify(author string, now int64) error {
 	if r.Author != author || !ValidID(r.Nonce) || r.Created < 1 || r.Created > now+MaxClockSkew ||
-		r.ID != Digest(r.Signature) || !verify(author, "memory", r.Claim, r.Signature) {
+		r.ID != valueID("memory", r.Claim) || !verify(author, "memory", r.Claim, r.Signature) {
 		return ErrAuth
 	}
 	return CheckClaim(r.Kind, r.Text, r.Tags)
@@ -97,6 +97,8 @@ func (c Content) Validate(author string, now int64) error {
 	return nil
 }
 
+const MinCiphertext = 1024 + sealOverhead
+
 type Header struct {
 	From    string `json:"from"`
 	To      string `json:"to"`
@@ -113,12 +115,12 @@ type Packet struct {
 	Signature []byte `json:"signature"`
 }
 
-func (p Packet) ID() string          { return Digest(p.Signature) }
+func (p Packet) ID() string          { return valueID("packet", p.binding()) }
 func (p Packet) binding() commitment { return commitment{p.Header, Digest(p.Cipher)} }
 
 func (p Packet) Verify(now int64) error {
-	if !ValidID(p.To) || p.From == p.To || len(p.Cipher) < 1024+48 || (len(p.Cipher)-48)%1024 != 0 || len(p.Cipher) > MaxCiphertext ||
-		p.Created <= 0 || p.Created > now+MaxClockSkew || p.Expires < p.Created+60 || p.Expires > p.Created+MaxTTL {
+	if !ValidID(p.To) || p.From == p.To || len(p.Cipher) < MinCiphertext || (len(p.Cipher)-sealOverhead)%1024 != 0 || len(p.Cipher) > MaxCiphertext ||
+		p.Created <= 0 || p.Created > MaxRevision-MaxTTL || p.Created > now+MaxClockSkew || p.Expires < p.Created+60 || p.Expires > p.Created+MaxTTL {
 		return ErrInvalid
 	}
 	if p.Expires <= now {
@@ -130,7 +132,7 @@ func (p Packet) Verify(now int64) error {
 	return nil
 }
 
-// HPKE base mode with a domain-bound Ed25519 signature over header and ciphertext.
+// X-Wing HPKE base mode, with both signatures over header and ciphertext digest.
 // The encrypted inner length hides exact message sizes within 1 KiB buckets.
 func (i *Identity) Seal(to Card, c Content, ttl int64, now time.Time) (Packet, error) {
 	if ttl < 60 || ttl > MaxTTL || to.ID == i.ID {
@@ -150,8 +152,10 @@ func (i *Identity) sealValue(to Card, value any, ttl int64, now time.Time, role 
 	if err != nil {
 		return Packet{}, err
 	}
+	defer clear(raw)
 	padded := make([]byte, ((len(raw)+4+1023)/1024)*1024)
-	if len(padded)+48 > MaxCiphertext {
+	defer clear(padded)
+	if len(padded)+sealOverhead > MaxCiphertext {
 		return Packet{}, ErrCapacity
 	}
 	binary.BigEndian.PutUint32(padded, uint32(len(raw)))
@@ -161,12 +165,11 @@ func (i *Identity) sealValue(to Card, value any, ttl int64, now time.Time, role 
 	if err != nil {
 		return Packet{}, err
 	}
-	key, err := kem.NewPublicKey(to.Box)
+	key, err := to.boxAt(h.Created)
 	if err != nil {
 		return Packet{}, ErrInvalid
 	}
 	sealed, err := hpke.Seal(key, hpke.HKDFSHA256(), hpke.AES256GCM(), info, padded)
-	clear(padded)
 	if err != nil {
 		return Packet{}, ErrAuth
 	}
@@ -194,7 +197,11 @@ func (i *Identity) openValue(p Packet, now int64, role string, value any) error 
 	if err != nil {
 		return err
 	}
-	padded, err := hpke.Open(i.box, hpke.HKDFSHA256(), hpke.AES256GCM(), info, p.Cipher)
+	key, err := i.receiveKey(p.Created, now)
+	if err != nil {
+		return err
+	}
+	padded, err := hpke.Open(key, hpke.HKDFSHA256(), hpke.AES256GCM(), info, p.Cipher)
 	if err != nil || len(padded) < 4 || len(padded)%1024 != 0 {
 		return ErrAuth
 	}

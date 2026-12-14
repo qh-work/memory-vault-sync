@@ -99,3 +99,37 @@ func TestMCPIsolationEvenWithOperatorServer(t *testing.T) {
 		t.Fatal("ping failed")
 	}
 }
+
+func TestOnlyOperatorCanRenewOwnCard(t *testing.T) {
+	srv := endpoint(t)
+	ctx := t.Context()
+	renew := []byte(`{"op":"card","args":{"renew":true}}`)
+	if r := srv.Handle(ctx, renew); r.OK || r.Error != "unauthorized" {
+		t.Fatalf("agent could renew a card: %v", r.Error)
+	}
+	srv.Admin = true
+	for _, raw := range []string{`{"op":"card","args":{"revision":7}}`, `{"op":"card","args":{"renew":"yes"}}`} {
+		if r := srv.Handle(ctx, []byte(raw)); r.OK || r.Error != "invalid" {
+			t.Fatal("accepted invalid renewal request")
+		}
+	}
+	card := func(line []byte) p.Card {
+		t.Helper()
+		r := srv.Handle(ctx, line)
+		c, ok := r.Result.(p.Card)
+		if !r.OK || !ok {
+			t.Fatalf("issuing card: %v", r.Error)
+		}
+		return c
+	}
+	read := []byte(`{"op":"card"}`)
+	first := card(read)
+	if !card(read).SameAddress(first) {
+		t.Fatal("ordinary read rotated a fresh card")
+	}
+	next := card(renew)
+	if next.Revision <= first.Revision || next.Replaces(first) != nil ||
+		!card(read).SameAddress(next) {
+		t.Fatal("explicit renewal did not advance and persist the revision")
+	}
+}

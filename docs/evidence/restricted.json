@@ -1,0 +1,39 @@
+{
+  "scope": "Linux synthetic, single CPU affinity, socket/socketpair denied, no model",
+  "version": "2.0.0-alpha.1",
+  "executable_sha256": "41d355ce3e1d1e250660d704887bb2e1a94fecc30ce6813aa9f21955f6e1e62a",
+  "affinity_count": 1,
+  "open_file_limit": 16,
+  "sockets_denied": true,
+  "go_soft_memory_target": "16MiB",
+  "topics": 128,
+  "writes": 288,
+  "write_batch_seconds": 1.038,
+  "read_only_restarts": 4,
+  "read_only_writes_denied": 4,
+  "recall_queries": 1152,
+  "matched": {
+    "evidence": 768,
+    "missing": 128,
+    "review": 256
+  },
+  "query_batch_size": 288,
+  "query_batch_ms_including_startup_and_denied_write": [
+    67.5,
+    42.76,
+    42.65,
+    83.35
+  ],
+  "agent_write_peak_rss_kib": 18108,
+  "agent_read_peak_rss_kib": [
+    18064,
+    17784,
+    17676,
+    17888
+  ],
+  "restored_queries": 576,
+  "largest_successful_recall_bytes_with_lf": 116,
+  "private_file_permissions_checked": 4,
+  "plaintext_markers_checked_per_file": 4,
+  "files_without_literal_markers": 3
+}

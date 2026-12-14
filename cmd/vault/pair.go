@@ -90,8 +90,22 @@ func pairCommand(ctx context.Context, db *s.DB, c settings, op string, in io.Rea
 		}
 		active, cancel := context.WithDeadline(ctx, until)
 		defer cancel()
-		if _, err := fmt.Fprintln(out, token); err != nil {
-			return err
+		if c.out == "" {
+			if _, err := fmt.Fprintln(out, token); err != nil {
+				return err
+			}
+		} else {
+			// Many terminals silently truncate a v2 invitation. Never
+			// overwrite another file or echo a file-based invitation.
+			if err := s.WriteNew(c.out, func(w io.Writer) error {
+				_, err := fmt.Fprintln(w, token)
+				return err
+			}); err != nil {
+				return err
+			}
+			if err := output(out, map[string]bool{"ready": true}); err != nil {
+				return err
+			}
 		}
 		if chat.Via != "" {
 			chat.ID, err = host.AwaitPair(active, c.as, chat, token, high)

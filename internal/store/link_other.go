@@ -1,7 +1,9 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package store
 
 import "os"
 
-func singleLink(st os.FileInfo) bool { return true }
+const openGuard = 0
+
+func privateEntry(st os.FileInfo, _ *os.File) bool { return st.Mode().Perm()&0077 == 0 }

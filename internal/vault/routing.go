@@ -1,7 +1,6 @@
 package vault
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"math/bits"
@@ -256,7 +255,7 @@ func (v *Vault) walk(ctx context.Context, id string, copies int, join bool, posi
 			if err != nil {
 				return err
 			}
-			if err := own.Verify(v.now().Unix()); err != nil {
+			if err := v.self.VerifyOwnCard(own, v.now().Unix()); err != nil {
 				return err
 			}
 		}
@@ -366,7 +365,7 @@ func (v *Vault) walk(ctx context.Context, id string, copies int, join bool, posi
 						return
 					}
 					reply, err := v.exchange(ctx, r, p.Request{Op: "find", ID: own.ID})
-					if err == nil && reply.Found != nil && reply.Found.Verify(v.now().Unix()) == nil && bytes.Equal(own.Signature, reply.Found.Signature) {
+					if err == nil && reply.Found != nil && reply.Found.Verify(v.now().Unix()) == nil && own.SameAddress(*reply.Found) {
 						delivered <- r.ID
 					} else {
 						delivered <- ""

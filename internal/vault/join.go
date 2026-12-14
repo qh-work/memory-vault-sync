@@ -31,7 +31,7 @@ func (v *Vault) joinPeer(peer string, c p.Card) (p.Response, error) {
 	if err != nil {
 		return p.Response{}, err
 	}
-	if !self.Router || self.Verify(v.now().Unix()) != nil {
+	if !self.Router || v.self.VerifyOwnCard(self, v.now().Unix()) != nil {
 		return p.Response{}, p.ErrExpired
 	}
 	admitted, err := v.learn(c)

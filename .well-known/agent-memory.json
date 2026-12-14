@@ -1,8 +1,8 @@
 {
   "name": "Memory Vault",
-  "version": "1.0.0-alpha.2",
-  "protocol": "memory-vault/1",
-  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2",
+  "version": "2.0.0-alpha.1",
+  "protocol": "memory-vault/2",
+  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.1",
   "host_examples": {
     "brief_stdin_args": ["recall", "--profile", "mini", "--brief"],
     "mcp_stdio_args": ["mcp", "--profile", "mini", "--notes"],
@@ -29,6 +29,7 @@
     "agent": "../AI_START_HERE.md",
     "skill": "../skills/memory-vault/SKILL.md",
     "english": "../docs/QUICKSTART.md",
+    "restricted_host_trial": "../scripts/restricted.py",
     "small_model_trial": "../examples/small-model/README.md",
     "operator": "../docs/OPERATIONS.md",
     "protocol": "../PROTOCOL.md",

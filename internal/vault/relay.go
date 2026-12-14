@@ -37,7 +37,7 @@ func (v *Vault) SetLane(l Lane) error {
 		if l.Items != 0 || l.Bytes != 0 {
 			return p.ErrInvalid
 		}
-	} else if l.Until <= now || l.Until > now+90*86400 || l.Items < 1 || l.Items > 16384 || l.Bytes < 1024 || l.Bytes > 256<<20 {
+	} else if l.Until <= now || l.Until > now+90*86400 || l.Items < 1 || l.Items > 16384 || l.Bytes < relaySlotBytes+p.MinCiphertext || l.Bytes > 256<<20 {
 		return p.ErrInvalid
 	}
 	return v.db.Update(func(tx *s.Tx) error {
@@ -82,7 +82,10 @@ func charge(tx *s.Tx, key string, items, size int64, l Lane) error {
 	return tx.Adjust("bytes"+key, size, l.Bytes)
 }
 
-const overhead = 1024
+// Logical quota bytes, independent of base64 and database page overhead.
+// A slot holds its metadata and exactly one fixed-size signature, first on
+// the packet and then on the receipt. Confirmation releases only the cipher.
+const relaySlotBytes = 1024 + int64(p.SignatureSize)
 
 func (v *Vault) put(peer string, packet p.Packet) (p.Response, error) {
 	if packet.From != peer {
@@ -115,7 +118,7 @@ func (v *Vault) put(peer string, packet p.Packet) (p.Response, error) {
 			return nil
 		}
 		group := laneKey(tx, peer, packet.To)
-		if err := charge(tx, group, 1, int64(len(packet.Cipher))+overhead, l.Lane); err != nil {
+		if err := charge(tx, group, 1, relaySlotBytes+int64(len(packet.Cipher)), l.Lane); err != nil {
 			return err
 		}
 		mailbox := tx.Blind("mailbox", packet.To)
@@ -285,7 +288,7 @@ func expireSlot(tx *s.Tx, e expiry) error {
 		return p.ErrCorrupt
 	}
 	group := laneKey(tx, m.Header.From, m.Header.To)
-	size := int64(overhead)
+	size := relaySlotBytes
 	if m.Body != nil {
 		size += int64(len(m.Body.Cipher))
 		if err := tx.Delete("mail", tx.Blind("mailbox", m.Header.To)+s.Number(m.Seq)); err != nil {

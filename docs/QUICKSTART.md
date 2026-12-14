@@ -1,12 +1,14 @@
 # Try Memory Vault locally
 
-[Download v1.0.0-alpha.2](https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
+[Download v2.0.0-alpha.1](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.1). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
 
 ```sh
 ./vault demo
 ```
 
 Expect `delivery` to be `saved`, `before_approval` to be 0 and `after_approval` to be 1. Two temporary peers exchange encrypted mail on loopback and import one approved note. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
+
+**Upgrading from v1?** v2 starts fresh under `~/.memory-vault/v2/`, including the MCPB profile. Keep the original binary, unlock key and archive to read an older profile offline. Both endpoints, relays and directories need v2. Verify the new IDs and pair again. Your model still uses the same tools.
 
 ## Give a small model one local result
 
@@ -42,7 +44,7 @@ Alternatively, if your host accepts unsigned native bundles, verify and open the
 
 ## Optional Agent Skill
 
-If your host already has Memory Vault tools, the [skill](../skills/memory-vault/SKILL.md) explains how to handle a correction, a missing result or a delivery receipt. It is a single Markdown file. The host still controls tool access. The v1.0.0-alpha.2 download predates the skill.
+If your host already has Memory Vault tools, the [skill](../skills/memory-vault/SKILL.md) explains how to handle a correction, a missing result or a delivery receipt. It is a single Markdown file. The host still controls tool access. The ZIP includes it.
 
 Review the file before installing it. With a GitHub CLI version that offers [gh skill](https://cli.github.com/manual/gh_skill_install), run these commands in your consuming project. Replace `main` with a reviewed commit SHA to pin the instructions.
 
@@ -55,19 +57,19 @@ Try the sample profile above with `mcp --profile sample --brief`. Ask the agent 
 
 ## Exchange text on one machine
 
-Open two private terminals in the extracted folder. Start the invitation in A.
+Open two private terminals under the same OS account. Use an unused private path. Start A and wait for `{"ready":true}`.
 
 ```sh
-./vault invite --profile trial-a --as blue
+./vault invite --profile trial-a --as blue --out "$HOME/.memory-vault/v2/handoff/trial.invite"
 ```
 
-Leave A running. Start the pairing command in B.
+Leave A running. In B, read the file within five minutes.
 
 ```sh
-./vault pair --profile trial-b --as green
+./vault pair --profile trial-b --as green < "$HOME/.memory-vault/v2/handoff/trial.invite"
 ```
 
-Paste A's single `mv1.` line into B and press Enter within five minutes. Anyone with the line who can reach A can claim this invitation. For known peers, add `--expect ID` on each side with the other party's independently verified full ID. Wait for both `paired` results. Both sides grant text mail only.
+Anyone with the file who can reach A can try to redeem it. For known peers, add `--expect ID` on each side with the other party's independently verified full ID. Wait for both `paired` results, then remove the temporary file. Both sides grant text mail only. A private pipe also works. The signed `mv2.` line can be up to 36 KiB, longer than many terminals accept. Never paste it into a model, shell argument or public log.
 
 Start B first. Enter its request to check the empty inbox. Leave it running, then start A and send the greeting.
 
@@ -88,5 +90,11 @@ Both chat commands should now fail. Revocation cannot erase delivered copies.
 Behind NAT with no inbound access, first authorize a common reachable relay with quotas in both directions. Both operators select `--via RELAY_ID` and the matching address scope during pairing. There is no default relay or automatic hole punching. With Python 3.10+, run `python3 examples/relay.py ./vault` for a [local example](../examples/relay.py). Only the relay listens. It restarts while the recipient is offline. Expect `stored` before retrieval and `saved` after it.
 
 For an optional synthetic restart test, run `python3 examples/continuation.py ./vault` with Python 3.10+. Append `--peer` to send the same signed observation between two disposable peers before restarting the recipient. The script checks 12 combinations of fresh information and permission, using a harmless local action counter.
+
+For a Linux host that cannot create sockets, try `python3 -B scripts/restricted.py ./vault` in the extracted ZIP. It needs Python 3.10+ and `libseccomp.so.2`. The test process limits itself to one CPU and 16 file descriptors, denies new sockets and runs the verified binary on temporary notes before and after restore. See the [recorded results](./evidence/restricted.json). Its 16 MiB Go memory target is a soft setting. The observed process peak was higher.
+
+### What changes for a host
+
+The host requires hybrid TLS key agreement and proofs from both signing keys. The same X-Wing envelope protects a message on direct and relay paths. A relay can see IDs, time and size. Weekly receive keys overlap for seven days to allow delayed delivery. The encrypted `vault.db.keys` file belongs to the live profile. An authenticated backup excludes those keys. After restoring, review permissions offline and reissue cards. Already saved receipts can survive recovery. Outstanding mail encrypted to the old keys may need a fresh send.
 
 [Operator guide (Chinese)](./OPERATIONS.md) · [Security](../SECURITY.md) · [Restart exercise](../examples/continuation.py) · [Small-model trial](../examples/small-model/README.md)

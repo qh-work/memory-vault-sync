@@ -43,7 +43,7 @@ def prepare_host(vault, env, payload, incoming, *, notes_only):
 
     with live("invite", "--profile", "green", "--as", "blue") as inviter:
         # Invitation stays in memory, never enters the model or the report.
-        token = inviter.stdout.readline(8192).strip()
+        token = inviter.stdout.readline(36 * 1024 + 2).strip()
         assert once("pair", "blue", "--as", "green", text=token)["paired"] == "green"
         del token
         assert json.loads(inviter.stdout.readline())["paired"] == "blue"
