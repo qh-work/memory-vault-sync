@@ -655,6 +655,7 @@
         mode = 'session',
         readProfile = 'atlasdemo',
         key = 0,
+        check = '',
         current = null
       const t = (zh, english) => (en ? english : zh)
       const put = (id, zh, eng) => ($(id).textContent = t(zh, eng))
@@ -758,9 +759,26 @@
         )
         update()
       }
-      function message(text, ok) {
-        $('feedback').textContent = text
-        $('feedback').className = ok ? 'ok' : 'bad'
+      function showCheck(state = check) {
+        check = state
+        const pending = check === 'pending'
+        const mismatch = check === 'size' || check === 'digest'
+        const messages = {
+          size: t('文件大小不符，请勿运行。', 'Size mismatch. Do not run this file.'),
+          digest: t('摘要不符，请勿运行。', 'Digest mismatch. Do not run this file.'),
+          pending: t('正在本机核对…', 'Checking locally…'),
+          match: t('SHA-256 一致。请确认来源可信。', 'SHA-256 matches. Check that you trust the source.'),
+          error: t(
+            '此浏览器无法计算摘要。请按发布页说明手动核对。',
+            'Local check unavailable. Use the release verification instructions.',
+          ),
+        }
+        $('feedback').textContent = messages[state] || ''
+        $('feedback').className = state === 'match' || pending ? 'ok' : 'bad'
+        $('copy').disabled = pending || mismatch || $('config').hidden
+        if (mismatch) put('copy', '请重新验包', 'Check another file')
+        else if (pending) put('copy', '核对中…', 'Checking…')
+        else put('copy', '复制示例', 'Copy example')
       }
       // Only insert a simple absolute executable path into JSON. Never put
       // user-supplied text into shell commands, HTML, a link or a report.
@@ -783,7 +801,7 @@
         return name
       }
 
-      function update(editPath = false) {
+      function update() {
         const win = $('os').value === 'windows',
           client = $('client').value,
           bundle = client === 'mcpb',
@@ -791,11 +809,12 @@
           read = mode === 'read',
           mail = mode === 'mail'
         const match = files.find((r) => r.platform === $('os').value + '-' + $('cpu').value)
-        current = match ? (bundle ? match.mcpb : match) : null
-        if (editPath !== true) {
+        const next = match ? (bundle ? match.mcpb : match) : null
+        if (current !== next) {
+          current = next
           key++
           $('file').value = ''
-          message('', false)
+          check = ''
         }
         $('file').disabled = !current
         $('choose').classList.toggle('off', !current)
@@ -836,7 +855,6 @@
         input.placeholder = abs
         const path = jsonClient ? pathForJSON(input.value, win) : ''
         const invalid = jsonClient && !!input.value && !path
-        $('copy').disabled = invalid
         input.setAttribute('aria-invalid', String(invalid))
         if (invalid)
           put(
@@ -857,7 +875,6 @@
                 'Get permission to save persistent notes and replace atlasdemo with an unused profile name. ',
               )
             : ''
-        put('copy', '复制示例', 'Copy example')
         if (mail) {
           config = exe + ' demo --answer'
           put('c', '在本机核验一条答复', 'Check a local reply')
@@ -957,6 +974,11 @@
                 '只适用于 mcpServers 格式。把条目合入已有配置，保留其他服务。',
                 'For mcpServers clients only. Merge the entry and keep existing services.',
               )
+            if (read)
+              story += t(
+                '切换原客户端时，只替换自己添加的同名条目，避免重名。重启工具进程，确认该服务只列出 recall。另开只读客户端不会撤销原写入权限。',
+                ' When switching the original client, replace only your trial entry. Avoid duplicate names. Restart the tool process and check that this server lists only recall. A separate reader leaves the writer enabled.',
+              )
             put('c', '配置本机工具', 'Connect the local tool')
           }
           const how = cmdline || bundle ? '' : (read ? readAsk : ask) + ' '
@@ -1021,6 +1043,7 @@
         }
         $('config').textContent = invalid ? '' : config
         $('config').hidden = invalid
+        showCheck()
         $('story').textContent = saved + story
       }
       $('continue').onclick = () => {
@@ -1029,42 +1052,22 @@
         $('task-read').focus()
       }
       $('file').onchange = async function () {
-        const ticket = ++key,
-          choice = current,
+        const choice = current,
           file = this.files[0]
-        if (!file || !choice) {
-          message('', false)
-          return
-        }
-        if (file.size !== choice.size) {
-          message(t('文件大小不符，请勿运行。', 'Size mismatch. Do not run this file.'), false)
-          return
-        }
-        message(t('正在本机核对…', 'Checking locally…'), true)
+        if (!file || !choice) return
+        const ticket = ++key
+        if (file.size !== choice.size) return showCheck('size')
+        showCheck('pending')
         try {
           const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))]
             .map((b) => b.toString(16).padStart(2, '0'))
             .join('')
-          if (key !== ticket) return
-          const ok = hash === choice.sha256
-          message(
-            ok
-              ? t('SHA-256 一致。请确认来源可信。', 'SHA-256 matches. Check that you trust the source.')
-              : t('摘要不符，请勿运行。', 'Digest mismatch. Do not run this file.'),
-            ok,
-          )
+          if (key === ticket) showCheck(hash === choice.sha256 ? 'match' : 'digest')
         } catch {
-          if (key === ticket)
-            message(
-              t(
-                '此浏览器无法计算摘要。请按发布页说明手动核对。',
-                'Local check unavailable. Use the release verification instructions.',
-              ),
-              false,
-            )
+          if (key === ticket) showCheck('error')
         }
       }
-      $('local-path').oninput = () => update(true)
+      $('local-path').oninput = update
       $('copy').onclick = async () => {
         if ($('copy').disabled) return
         const ticket = key,

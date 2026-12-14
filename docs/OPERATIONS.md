@@ -38,7 +38,7 @@
 | macOS | `darwin-amd64` | `darwin-arm64` |
 | Windows | `windows-amd64` | `windows-arm64` |
 
-例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.4-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录，在对应版本源码中运行完整校验。
+例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.4-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录。发布附有 `Start.html` 时一并下载，单独提供的签名放在目录外。在对应版本源码中运行完整校验。
 
 ### 可选的离线升级
 

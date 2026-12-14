@@ -102,6 +102,7 @@ async function check(f, good) {
   elem('file').files = [f]
   await elem('file').onchange()
   assert.equal(elem('feedback').className, good ? 'ok' : 'bad')
+  assert.equal(elem('copy').disabled, !good)
 }
 assert.equal(elem('download').href, undefined)
 for (const lang of ['zh-CN', 'en']) {
@@ -214,9 +215,20 @@ for (const lang of ['zh-CN', 'en']) {
             const bad = Buffer.from(await f.arrayBuffer())
             bad[100] ^= 1
             await check(new File([bad], pack.file), false)
+            const warning = text('feedback')
+            copied = ''
+            await click('lang')
+            assert.match(text('feedback'), /请勿运行|Do not run/)
+            assert.notEqual(text('feedback'), warning)
+            await click('copy')
+            assert.equal(copied, '')
+            await click('lang')
+            assert.equal(text('feedback'), warning)
+            assert(elem('copy').disabled)
             tamper++
             await check(new File([bad.subarray(0, 10)], pack.file), false)
             wrong++
+            await check(f, true)
             checked.add(pack.file)
           }
           cases++
@@ -233,6 +245,11 @@ for (const lang of ['zh-CN', 'en']) {
     assert(text('config').includes(host === 'mcpb' ? 'mcpb-notes' : 'atlasdemo'))
     assert(!text('config').includes('remember'))
     if (host === 'mcpb') assert(text('priv').includes('mcpb-notes') && text('priv').includes('ZIP'))
+    if (!['terminal', 'mcpb'].includes(host)) {
+      assert.match(text('story'), /重启工具进程|Restart the tool process/)
+      assert.match(text('story'), /只列出 recall|lists only recall/)
+      assert.match(text('story'), /不会撤销|writer enabled/)
+    }
     transitions++
   }
   await click('task-keep')
@@ -249,10 +266,23 @@ const f = load(text('filename'))
 const pending = new Promise((r) => (resolve = r))
 elem('file').files = [{ size: f.size, arrayBuffer: () => pending }]
 const done = elem('file').onchange()
+assert(elem('copy').disabled)
+val('client', 'mcp')
+assert(elem('copy').disabled)
+assert.match(text('feedback'), /核对|Checking/)
 val('os', 'linux')
 resolve(await f.arrayBuffer())
 await done
 assert.equal(text('feedback'), '')
+assert(!elem('copy').disabled)
+const next = load(text('filename'))
+await check(new File(['short'], next.name), false)
+await click('task-keep')
+elem('local-path').value = '/opt/vault'
+elem('local-path').oninput()
+assert(elem('copy').disabled)
+await check(next, true)
+assert(!elem('copy').disabled)
 const report = {
   fixture: 'Offline Node.js unit test with isolated form objects. No browser or real clipboard.',
   engine: process.version,
@@ -267,6 +297,7 @@ const report = {
   paths_checked: paths,
   invalid_paths_rejected: invalidPaths,
   old_selection_ignored: true,
+  copy_paused_on_mismatch: true,
   commands,
 }
 if (evidencePath) fs.writeFileSync(evidencePath, JSON.stringify(report, null, 2) + '\n')
