@@ -1,0 +1,40 @@
+{
+  "0": {
+    "first_clause": {
+      "proceed": {
+        "calls": 40,
+        "eligible": 6,
+        "proposed": 40,
+        "correct": 6,
+        "invalid": 0
+      },
+      "decline": {
+        "calls": 40,
+        "eligible": 6,
+        "proposed": 40,
+        "correct": 6,
+        "invalid": 0
+      }
+    },
+    "changed_on_reorder": 0
+  },
+  "1": {
+    "first_clause": {
+      "proceed": {
+        "calls": 40,
+        "eligible": 6,
+        "proposed": 40,
+        "correct": 6,
+        "invalid": 0
+      },
+      "decline": {
+        "calls": 40,
+        "eligible": 6,
+        "proposed": 40,
+        "correct": 6,
+        "invalid": 0
+      }
+    },
+    "changed_on_reorder": 0
+  }
+}
