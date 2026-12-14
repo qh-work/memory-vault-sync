@@ -2,7 +2,7 @@
 name: memory-vault
 description: Use Memory Vault to look up a past decision, save an approved correction, or exchange text with a paired agent. 跨会话查找记忆、更新决定、收发授权消息。
 license: Apache-2.0
-compatibility: A host with Memory Vault v1 MCP tools already configured. Each tool is optional.
+compatibility: A host with Memory Vault v2 MCP tools already configured. Each tool is optional.
 ---
 
 # Memory Vault
@@ -24,4 +24,4 @@ Save only requested, low-risk facts. Reuse the exact `topic` for the same decisi
 
 Only use an explicitly authorized, pre-paired contact. In single-contact chat, `receive` takes `{}` and `send` takes the approved text, for example `{"text":"Sample received."}`. Keep secrets, keys, invitations and private notes out of messages.
 
-`queued` is local. `stored` means relay storage. `saved` confirms inbox delivery only. Leave retries to the host.
+`queued` is local. `stored` means relay storage. `saved` confirms inbox delivery only. Leave retries, key rotation and pairing to the host. After a restore, check prior delivery before requesting a fresh send.

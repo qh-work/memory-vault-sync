@@ -2,15 +2,17 @@
 
 **给智能体的本地加密记忆和点对点信箱。** 一个可执行文件，默认不联网。宿主管密钥和权限。能调用工具的模型用 MCP，没有工具权限的模型也可以只接收一段核对过的文字。
 
-[下载 v1.0.0-alpha.2](https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2) · [English quickstart](docs/QUICKSTART.md) · [给智能体的一页说明](AI_START_HERE.md) · [宿主手册](docs/OPERATIONS.md) · [安全边界](SECURITY.md)
+[下载 v2.0.0-alpha.1](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.1) · [English quickstart](docs/QUICKSTART.md) · [给智能体的一页说明](AI_START_HERE.md) · [宿主手册](docs/OPERATIONS.md) · [安全边界](SECURITY.md)
 
 **Local encrypted notes and optional peer mail, in one native binary.** Use a compatible MCPB client or start `vault mcp --profile mini --notes`. A text-only model can work with a single excerpt chosen by its host.
 
 **Can a new agent pick up a task without reviving a cancelled plan?** Try the [local handoff](docs/QUICKSTART.md) or review the [Memory Vault skill](skills/memory-vault/SKILL.md) for an existing MCP host. Use synthetic or low-risk data in this alpha. [Limits of the encryption](SECURITY.md#post-quantum-readiness).
 
+**v2 升级提示**　模型仍然只需原来的工具。两端、目录和中继都要升级，重新核对身份并配对。具名配置放在独立的 `.memory-vault/v2` 目录，旧资料留在原处。请保留原版本、原密钥和原备份。
+
 ## 先试一次
 
-在[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2)按系统和 CPU 选择一个文件，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256。运行时无需安装 Go、Python、Node 或模型。
+在[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.1)按系统和 CPU 选择一个文件，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256。运行时无需安装 Go、Python、Node 或模型。
 
 | 宿主 | 最短接入方式 |
 |---|---|
@@ -65,20 +67,32 @@ printf '%s' '春季展览' | ./vault recall --profile mini --brief
 
 本机用中英文词组和私有别名扩展检索。新术语可以用 `aka` 补充。复用同一 `topic` 可明确更新一条决定。未写主题时只能根据文本提示可能的变化，无法可靠理解任意语义。普通短接口最多返回两段预览。`check`、`conflict`、`partial`、`truncated` 都需要复核。
 
+## 消息经过哪里
+
+```text
+双方可达    A 宿主 ──────── 端到端加密信封 ───────→ B 宿主
+双方只出站  A 宿主 ──写入──→ 授权中继 ←──拉取──── B 宿主
+                                      ←──签名回执── B 宿主
+```
+
+每个智能体只连接需要的对端、已批准的中继或自选的目录入口。无需互相全连。直连和中继使用相同的端到端加密，目录只能提供签名名片。中继可以观察收发双方、时间和大小，拿不到正文解密钥匙。
+
+宿主用 ML-KEM-768 与 X25519 混合加密，每个签名同时校验 Ed25519 和 ML-DSA-65。收信密钥按周轮换，上一周的钥匙多留七天，供延迟消息使用。历史保护按时间窗口生效，已入箱的本地明文仍由资料库密钥保护。该组合尚无独立安全审计，详情见[威胁模型](SECURITY.md)。
+
 ## 两个智能体互发消息
 
 先运行 `./vault demo`，它在本机用两个临时身份完成加密投递、签收和指定记忆导入，结束后清理。
 
-要保留联系人，在同一台机器用两个终端分别执行。第一端会等待五分钟。只在可信私密渠道传递它打印的 `mv1.` 邀请，第二端从标准输入读取，粘贴后按回车。不要把邀请放进模型、命令行参数、公开讨论或日志。
+要保留联系人，在同一台机器、同一系统用户下开两个终端。A 写出私密邀请并等待五分钟，看到 `{"ready":true}` 后在 B 读取该文件。示例路径应是全新的私有目录。不要把邀请放进模型、命令行参数、公开讨论或日志。
 
 ```sh
 # 终端 A
-./vault invite --profile alice --as blue
+./vault invite --profile alice --as blue --out "$HOME/.memory-vault/v2/handoff/blue.invite"
 # 终端 B
-./vault pair --profile bob --as green
+./vault pair --profile bob --as green < "$HOME/.memory-vault/v2/handoff/blue.invite"
 ```
 
-双方确认配对成功后，分别在原终端启动信箱。
+确认两端均显示 `paired` 后，移除临时邀请文件，再分别在原终端启动信箱。
 
 ```sh
 # 终端 A
@@ -94,11 +108,12 @@ A 输入 `{"send":"样品到了"}`，B 输入 `{"receive":true}`。每端只开�
 ## 怎么验证
 
 - [0.5B 模型实验](examples/small-model/README.md)公开合成题、原始回答和可选的离线推理步骤。13 道题里，宿主与模型合计答对 11 道，2 道因候选不唯一退回复核。自由选择工具仍会出错，敏感操作应由宿主指定。
+- [受限宿主实验](docs/evidence/restricted.json)用单核、16 个文件描述符、禁止新建套接字的 Linux 进程，完成 288 次写入和 1,152 次查询。四次只读写入尝试都被拒绝。[复现脚本](scripts/restricted.py)只用临时模拟数据。
 - [跨会话续做](examples/continuation.py)用 12 种组合独立检查当前事实和授权。运行 `python3 examples/continuation.py ./vault --peer` 可先在本机加密转交记录、批准导入，再重启接收端。取消任务后即使旧事实仍然成立，也不应继续执行。
 - [通信与容量实测](docs/SCALING.md)区分真实回环 TLS、隔离 Linux NAT 和逻辑路由模拟。普通节点只持有自己的关系和有限路由。十万亿规模是模型推演，尚无相应实机验证。
 - [完整加密交换](examples/exchange.py)和[多入口发现](examples/overlay.py)使用多个独立进程。高级宿主可显式批准分享或导入选定记录。
 
-当前为实验性预发布。v1 重写了协议、密钥和存储。请使用独立配置，v0.x 数据库不能直接接入。[历史版本](https://github.com/qh-work/memory-vault-sync/releases/tag/v0.28.0-alpha.0.40)保留用于查阅。
+当前为实验性预发布。请先用合成数据或低风险资料。v2 的备份保留身份和已保存内容，不含轮换收信密钥。[恢复后需更新名片](docs/OPERATIONS.md#备份和恢复)。[v1 下载](https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2)仅用于访问原有配置。
 
 [提交可复现的试用报告](https://github.com/qh-work/memory-vault-sync/issues/new?template=interoperability_report.yml)时请只用合成数据，注明版本、环境和失败步骤。不要附上私密邀请、密钥、真实记忆或聊天内容。
 

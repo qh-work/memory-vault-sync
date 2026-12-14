@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Version
-      placeholder: v1.0.0-alpha.2 or exact commit
+      placeholder: v2.0.0-alpha.1 or exact commit
     validations:
       required: true
   - type: dropdown
