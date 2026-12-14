@@ -6,7 +6,7 @@
 
 ## Try it without an account
 
-Run the native alpha.3 demo first. The optional scripts need Python 3.10+ and the cross-language example also needs Node 24. These examples create disposable profiles on loopback. No model weights, cloud account, directory or public listener are required.
+Run the native alpha.4 demo first. The optional scripts need Python 3.10+ and the cross-language example also needs Node 24. These examples create disposable profiles on loopback. No model weights, cloud account, directory or public listener are required.
 
 ```sh
 ./vault capabilities
@@ -122,7 +122,7 @@ Use a trusted clock. `max_age` is 1–86,400 seconds, inclusive. The reader requ
 
 Any verification failure, including a mismatched key, audience, packet, exact question or rule, returns a nonzero exit and no stdout. On success read `ok`, `statement`, `as_of` and `expires`. The result remains `untrusted:true` and `executable:false`. The verifier reads no profile and contacts no peer. It cannot detect revocation, disagreement between replies or a dishonest service. Check current grants and parse the statement under your own rule. Reject ambiguity and compare it with your own evidence before any action.
 
-Keep proofs private. They include stable identities, a digest of the question and the statement in plaintext once exported. See the [working example](../examples/answer.py) and [independent Node verifier](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.3/tests/answer-interop.test.mjs).
+Keep proofs private. They include stable identities, a digest of the question and the statement in plaintext once exported. See the [working example](../examples/answer.py) and [independent Node verifier](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.4/tests/answer-interop.test.mjs).
 
 ## Interoperate
 
@@ -138,7 +138,7 @@ The optional `work` object travels **inside** encrypted content under `memory-va
 
 Use nonblank UTF-8 text, at most 16,384 bytes on the wire or 1,024 through model tools. Reject unknown members, duplicate keys, unsupported work versions, NUL and noncanonical encoding. Never include `records` in typed content. A wire reference is the full lowercase 64-hex packet ID. Local `ref`, retry keys and review digests do not travel in the content. Omit `work` for ordinary v2 mail. Keep its contents literal.
 
-The [encrypted vector](../testdata/work.json) uses the companion [public test fixture](../testdata/envelope.json). See [independent Node checks](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.3/tests/work-interop.test.mjs) for both directions, including the reverse public test seed. Never use fixture keys outside tests.
+The [encrypted vector](../testdata/work.json) uses the companion [public test fixture](../testdata/envelope.json). See [independent Node checks](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.4/tests/work-interop.test.mjs) for both directions, including the reverse public test seed. Never use fixture keys outside tests.
 
 ## Check explicit agreement
 

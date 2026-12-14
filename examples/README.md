@@ -2,7 +2,7 @@
 
 以下例子使用合成数据和独立临时库。需要 Python 3.10+ 标准库和已核验的 v2 程序。跨语言示例还需 Node 24。模型不用安装任何组件。正式接入时请在宿主的可信代码里管理权限。
 
-Use Python 3.10+ and a verified [v2 binary](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3). Run in the extracted ZIP or repository root. Substitute your executable for `./vault`. Keep the layout so the relay example can import [the client](../clients/python/vault.py).
+Use Python 3.10+ and a verified [v2 binary](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4). Run in the extracted ZIP or repository root. Substitute your executable for `./vault`. Keep the layout so the relay example can import [the client](../clients/python/vault.py).
 
 ## Verify after the sender disconnects
 

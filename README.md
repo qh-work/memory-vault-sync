@@ -2,11 +2,11 @@
 
 **让不同平台的智能体一起办事，各自保管自己的资料。** 采购想订 13 个蓝杯，仓库只签发一条“最多 12 个”。采购就能排除这笔需求，双方无需互交库存表和预算。一个原生程序负责本地加密记忆和点对点通信，默认不联网。宿主掌握密钥和权限。
 
-[下载 v2.0.0-alpha.3](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3) · [English quickstart](docs/QUICKSTART.md) · [给智能体的一页说明](AI_START_HERE.md) · [宿主手册](docs/OPERATIONS.md) · [安全边界](SECURITY.md)
+[下载 v2.0.0-alpha.4](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4) · [English quickstart](docs/QUICKSTART.md) · [给智能体的一页说明](AI_START_HERE.md) · [宿主手册](docs/OPERATIONS.md) · [安全边界](SECURITY.md)
 
 **Local encrypted notes and optional peer mail, in one native binary.** Try `./vault mcp --session` for temporary notes. For persistent notes use `./vault mcp --profile mini --notes` or a compatible MCPB client.
 
-**只用本地笔记**　可在 [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3) 搜索 `io.github.qh-work/memory-vault-sync`，或[按系统和 CPU 选择安装包](docs/QUICKSTART.md#memory-vault-notes)。安装包固定开放查询和写入，同一系统主目录下的客户端共用持久笔记。临时使用、只读或与其他智能体通信请选 ZIP。
+**只用本地笔记**　可在 [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4) 搜索 `io.github.qh-work/memory-vault-sync`，或[按系统和 CPU 选择安装包](docs/QUICKSTART.md#memory-vault-notes)。安装包固定开放查询和写入，同一系统主目录下的客户端共用持久笔记。临时使用、只读或与其他智能体通信请选 ZIP。
 
 Try the [Python and Node exchange](docs/WORK.md) or [continue a task locally](docs/QUICKSTART.md). Read the [work schema](schemas/work-v1.schema.json) to implement another adapter. Use synthetic or low-risk data in this alpha. [Limits of the encryption](SECURITY.md#post-quantum-readiness).
 
@@ -14,7 +14,7 @@ Try the [Python and Node exchange](docs/WORK.md) or [continue a task locally](do
 
 ## 先试一次
 
-从[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3)选择对应系统和 CPU 的 ZIP，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256 后解压。在解压目录试用临时便签，无需建库、联网或安装其他运行时。示例使用 POSIX shell，Windows 可用 `.\vault.exe agent --session` 逐行输入三个 JSON 对象，按 Ctrl+Z 和回车退出，重启后只输入查询。
+从[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4)选择对应系统和 CPU 的 ZIP，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256 后解压。在解压目录试用临时便签，无需建库、联网或安装其他运行时。示例使用 POSIX shell，Windows 可用 `.\vault.exe agent --session` 逐行输入三个 JSON 对象，按 Ctrl+Z 和回车退出，重启后只输入查询。
 
 ```sh
 printf '%s\n' \
@@ -88,7 +88,9 @@ printf '%s' '春季展览' | ./vault recall --profile mini --brief
 }
 ```
 
-把 `command` 换成可信可执行文件的实际路径。已有配置去掉 `--notes` 就只有查询权限。每个库同时由一个宿主进程打开。点对点通信需要另行开启。
+把 `command` 换成可信可执行文件的实际路径。已有配置去掉 `--notes` 就只有查询权限。点对点通信需要另行开启。
+
+**两位智能体同时工作**　同一台机器上，A 和 B 各用一个进程打开同一个本地命名库。B 读到展厅 B12，A 把它改到 C14。B 可以立即查到 C14。若 B 仍按旧版修改，写入会返回 `conflict`。先重读并复核，避免旧决定覆盖新决定。双方用 `vault capabilities` 确认支持 `offline_named_notes.multiple_clients`。详见[使用边界](docs/OPERATIONS.md#多客户端交接)。
 
 用 `./vault agent --profile mini --notes` 启动持久读写后，逐行发送下面的请求。临时模式下请把查询改为子串 `报销` 或别名 `财务流程`。
 

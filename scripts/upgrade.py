@@ -272,7 +272,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("archive", type=Path, help="local native release ZIP for this host")
     parser.add_argument("--sha256", required=True, help="independently approved SHA-256 of the entire ZIP")
-    parser.add_argument("--version", required=True, help="target version, e.g. 2.0.0-alpha.3")
+    parser.add_argument("--version", required=True, help="target version, e.g. 2.0.0-alpha.4")
     parser.add_argument("--dir", required=True, type=Path, help="dedicated private installation directory")
     args = parser.parse_args()
     try:

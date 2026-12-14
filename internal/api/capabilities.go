@@ -12,6 +12,9 @@ import (
 func Capabilities() any {
 	return object{
 		"version": p.Version, "protocol": p.ALPN, "default_tools": []string{"recall"},
+		"offline_named_notes": object{
+			"multiple_clients": true, "topic_update": "read_or_write_current_in_this_process",
+		},
 		"session": object{
 			"max_notes": sessionLimit, "ttl_seconds": int(sessionTTL / time.Second),
 			"profile": false, "network": false,

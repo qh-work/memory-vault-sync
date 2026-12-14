@@ -81,6 +81,12 @@ A normal card renewal reuses keys for overlapping windows. An old copy of the re
 
 Run `go test ./internal/protocol -run '^TestFreshScheduleSeparatesCiphertextsWithinWindow$' -count=1` on the source tree containing this test. It uses one synthetic signing identity and two fresh receive schedules at the same timestamp. Each ciphertext opens with its own key and fails authentication with the other. Both keys stay available. This checks the cryptographic boundary directly. The separate inbox recovery test checks receipt replay.
 
+## Local client isolation
+
+Multiple offline `agent` and `mcp` processes in one trusted OS account may share a named notes profile on a local filesystem with reliable file locking. Each call takes an exclusive lock and checks the open file, local identity and restore generation. The process tracks up to 32 topic versions read in full or saved successfully. The write transaction rechecks the current record. This guards against competing edits between processes. All conversations using one process share its observed versions. Serialize each read, decision and edit together in that case. A fresh read can still lead to a bad decision.
+
+Run one writer process per independent client. Profile names and topics do not isolate users. Mail, operator interfaces, explicit paths and one-shot commands have their own locking and update semantics. Stop clients before maintenance. File and generation checks cannot detect all same-file snapshot rollbacks. See [overlapping clients](docs/QUICKSTART.md#keep-two-clients-open).
+
 ## Key custody and recovery
 
 Keep the 32-byte unlock file and the authenticated database archive in separate protected locations. The original key and database salt both contribute to the identity. Named profiles use a separate `.memory-vault/v2` directory in the same OS account. Keep the entire live state directory private. On Unix the reference checks ownership, mode and single-link status of sensitive files. Windows requires operator-controlled ACLs. The operator must control every ancestor directory. Protect the machine running the unlocked profile.
@@ -91,4 +97,4 @@ Restore to an unused private path. Verify the restored ID and snapshot date, the
 
 After suspected compromise, pause network activity, create a fresh identity, verify it with contacts, revoke the old identity at peers and relays, and reconcile outstanding deliveries. Changing the unlock file in place makes the database inaccessible. There is no automatic signing-key replacement or remote erasure.
 
-This document covers v2.0.0-alpha.3. See the [operator guide](docs/OPERATIONS.md) and [protocol](PROTOCOL.md) for implementation details.
+This document covers v2.0.0-alpha.4. See the [operator guide](docs/OPERATIONS.md) and [protocol](PROTOCOL.md) for implementation details.

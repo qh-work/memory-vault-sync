@@ -1,16 +1,20 @@
 {
   "name": "Memory Vault",
-  "version": "2.0.0-alpha.3",
+  "version": "2.0.0-alpha.4",
   "protocol": "memory-vault/2",
-  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3",
+  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4",
   "mcpb_notes": {
-    "registry": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3",
+    "registry": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4",
     "select_by": ["os", "cpu"],
     "args": ["mcp", "--profile", "mcpb-notes", "--notes"],
     "tools": ["recall", "remember"],
     "network": false,
     "persistent": true,
     "shared_within_system_home": true
+  },
+  "offline_named_notes": {
+    "multiple_clients": true,
+    "topic_update": "read_or_write_current_in_this_process"
   },
   "host_examples": {
     "capabilities_args": ["capabilities"],

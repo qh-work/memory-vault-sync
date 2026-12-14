@@ -107,7 +107,7 @@ func output(w io.Writer, value any) error {
 
 type settings struct {
 	create, notes, brief, renew               bool
-	session, bridge, inbox                    bool
+	session, bridge, inbox, localNotes        bool
 	intent, memory, reply                     string
 	as, chat, expect, via                     string
 	topic, aka, request                       string
@@ -311,6 +311,8 @@ func parse(command string, args []string) (settings, error) {
 		return c, p.ErrInvalid
 	}
 	c.online = c.online || c.listen != ""
+	c.localNotes = (command == "agent" || command == "mcp") && profile != "" &&
+		!c.online && c.chat == "" && c.access.NotesOnly()
 	if c.interval != 0 && (!c.online || c.interval < 5*time.Second) ||
 		c.routeEvery != 0 && (!c.router || c.routeEvery < time.Minute || c.routeEvery > 24*time.Hour) ||
 		c.announceEvery != 0 && (!c.online || c.announceEvery < 5*time.Minute || c.announceEvery > 14*24*time.Hour) {
@@ -382,6 +384,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return stdioHost(ctx, &local, in, out, command, nil)
 	}
 	path := filepath.Join(c.state, "vault.db")
+	if c.localNotes {
+		return serveNotes(ctx, c, path, args[0], in, out)
+	}
 	create := command == "init"
 	if c.create {
 		_, stateErr := os.Lstat(path)
@@ -395,12 +400,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		}
 	}
 	if create {
-		for _, file := range []string{path, path + ".keys"} {
-			if _, err := os.Lstat(file); !errors.Is(err, os.ErrNotExist) {
-				return os.ErrExist
-			}
-		}
-		if err := s.GenerateKey(c.key); err != nil {
+		if err := createKey(path, c.key); err != nil {
 			return err
 		}
 	}
@@ -456,6 +456,15 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		c.interval = 5 * time.Second
 	}
 	return serve(ctx, db, c, command, in, out)
+}
+
+func createKey(path, key string) error {
+	for _, file := range []string{path, path + ".keys"} {
+		if _, err := os.Lstat(file); !errors.Is(err, os.ErrNotExist) {
+			return os.ErrExist
+		}
+	}
+	return s.GenerateKey(key)
 }
 
 func serve(parent context.Context, db *s.DB, c settings, mode string, in io.Reader, out io.Writer) error {

@@ -50,6 +50,10 @@ func validLabel(text string, size int) error {
 // SaveNote is the compact interface. A topic can only advance an existing
 // compact topic. The model cannot supply IDs, edit evidence or choose an author.
 func (v *Vault) SaveNote(text string, labels Labels, request string) error {
+	return v.saveNote(text, labels, request, nil)
+}
+
+func (v *Vault) saveNote(text string, labels Labels, request string, view *TopicView) error {
 	if err := p.Text(text, 1024); err != nil {
 		return err
 	}
@@ -77,7 +81,8 @@ func (v *Vault) SaveNote(text string, labels Labels, request string) error {
 		}
 		request = p.Digest(append([]byte("agent-alias/1\x00"), raw...))
 	}
-	return v.db.Update(func(tx *s.Tx) error {
+	var saved string
+	err := v.db.Update(func(tx *s.Tx) error {
 		key := topicKey(tx, labels.Topic)
 		put := func() (string, error) {
 			var links Links
@@ -88,6 +93,11 @@ func (v *Vault) SaveNote(text string, labels Labels, request string) error {
 				head, ok, err = s.Get[topicHead](tx, "topics", key)
 				if err != nil {
 					return "", err
+				}
+				// Compare the exact record, including across A -> B -> A.
+				// Do this under the same write lock as the replacement.
+				if view != nil && view.current(labels.Topic) != head.ID {
+					return "", p.ErrConflict
 				}
 				if ok {
 					g, err := relation(tx, head.ID)
@@ -138,7 +148,8 @@ func (v *Vault) SaveNote(text string, labels Labels, request string) error {
 			return r.ID, nil
 		}
 		if request == "" {
-			_, err := put()
+			var err error
+			saved, err = put()
 			return err
 		}
 		id, err := once(tx, "compact", request, args, put)
@@ -155,8 +166,13 @@ func (v *Vault) SaveNote(text string, labels Labels, request string) error {
 		if g.ReplacedBy != "" {
 			return p.ErrConflict
 		}
+		saved = id
 		return nil
 	})
+	if err == nil && view != nil && labels.Topic != "" {
+		view.track(labels.Topic, saved)
+	}
+	return err
 }
 
 // Skip arbitrarily long topic histories in one indexed read. A forgotten

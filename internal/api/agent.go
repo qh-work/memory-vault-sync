@@ -79,10 +79,22 @@ func (a *Access) allows(op string) bool {
 	return a.enabled[op]
 }
 
+// NotesOnly excludes mail even when the network is disabled.
+func (a *Access) NotesOnly() bool {
+	return !a.allows("send") && !a.allows("receive")
+}
+
+// NoteHost keeps one client's view across requests. Acquire returns a
+// short-lived exclusive handle, released before writing anything to stdout.
+type NoteHost struct {
+	Acquire func(context.Context) (*v.Vault, func() error, error)
+	view    v.TopicView
+}
+
 // A temporary session cannot inherit mail access even if an embedding host
 // accidentally attaches a broader allowlist or a persistent Vault.
 func (s *Server) allowsAgent(op string) bool {
-	return s.Access.allows(op) && (s.Session == nil || op == "remember" || op == "recall")
+	return s.Access.allows(op) && (s.Session == nil && s.Notes == nil || op == "remember" || op == "recall")
 }
 
 func (a *Access) sender(id string) string {
@@ -236,6 +248,26 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 	if s.Session != nil {
 		return s.Session.call(op, args)
 	}
+	if s.Notes != nil {
+		local := *s
+		db, release, err := s.Notes.Acquire(ctx)
+		if err != nil {
+			return failure(err)
+		}
+		local.Vault = db
+		reply := local.agentAction(ctx, op, args)
+		if err := release(); err != nil {
+			return failure(err)
+		}
+		return reply
+	}
+	return s.agentAction(ctx, op, args)
+}
+
+func (s *Server) agentAction(ctx context.Context, op string, args []byte) any {
+	if ctx.Err() != nil {
+		return failure(p.ErrOffline)
+	}
 	switch op {
 	case "remember":
 		var a struct {
@@ -246,7 +278,13 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 		if p.Decode(args, &a) != nil {
 			return failure(p.ErrInvalid)
 		}
-		if err := s.Vault.SaveNote(a.Text, a.Labels, a.Request); err != nil {
+		var err error
+		if s.Notes != nil {
+			err = s.Notes.view.Save(s.Vault, a.Text, a.Labels, a.Request)
+		} else {
+			err = s.Vault.SaveNote(a.Text, a.Labels, a.Request)
+		}
+		if err != nil {
 			return failure(err)
 		}
 		return object{"ok": true, "saved": true}
@@ -341,6 +379,9 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 			item.Conflict = e.State == "conflicted"
 			item.Topic, item.Review = e.Topic, e.Review || v.NeedsReview(e.Record.Text)
 			items = append(items, item)
+			if s.Notes != nil && !s.Brief && !item.Short {
+				s.Notes.view.Observe(e)
+			}
 		}
 		if s.Brief {
 			out := object{"ok": true, "untrusted": true, "status": "review"}
@@ -351,6 +392,9 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 				case 1:
 					if len(items) == 1 && found.Hits[0].Local && !items[0].Short && !items[0].Review && !items[0].Conflict {
 						out["status"], out["text"] = "evidence", items[0].Text
+						if s.Notes != nil {
+							s.Notes.view.Observe(found.Hits[0])
+						}
 					}
 				}
 			}

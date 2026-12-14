@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0.0-alpha.4
+
+- Keep local notes open in several clients. Each offline `mcp` or `agent` process using a named notes profile takes the file lock only for a call or local key maintenance. There is no background service to install. Session notes remain private to a process.
+- To edit an existing topic, read its current entry in the writing process first. A successful write there also counts. Competing updates return `conflict`. Read again and reconsider the change. A stale retry must not overwrite a newer decision.
+- Check the identity, file and restore generation when reopening a profile. A lock timeout reports `busy` and the client can resume after an exclusive host exits. Losing the binding requires a restart.
+
+Stop all clients before upgrading. Back up the database and protect its key separately. This release keeps the v2 storage format, peer protocol and tool arguments. Use separate processes for independent writers. See [the handoff example](docs/QUICKSTART.md#keep-two-clients-open).
+
 ## v2.0.0-alpha.3
 
 - Run `vault demo --answer` with no account or extra runtime. Two disposable peers check a signed upper bound over loopback.

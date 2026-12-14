@@ -36,6 +36,9 @@ func (s *Server) instructions() string {
 		text += " Save only approved facts, never secrets."
 		if s.allowsAgent("recall") {
 			text += " Reuse the same topic for changes or cancellations."
+			if s.Notes != nil {
+				text += " On conflict, read again and reconsider. If the entry is truncated or withheld, stop for host review."
+			}
 		}
 	}
 	if s.allowsAgent("receive") {
@@ -75,6 +78,9 @@ func (s *Server) tools() []object {
 	if s.allowsAgent("recall") {
 		fields["topic"] = text
 		desc = "Reuse topic to update. aka adds search terms."
+		if s.Notes != nil {
+			desc = "Read an existing topic before changing it. Reuse topic to update. aka adds search terms."
+		}
 	}
 	if s.Session != nil {
 		desc = sessionScope + " " + desc

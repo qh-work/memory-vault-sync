@@ -20,7 +20,9 @@ Call `recall` with a short query such as `{"query":"Iris exhibit"}`.
 
 Check the tool description first. A temporary session keeps up to 16 entries, each for 30 minutes from its last write. The entries disappear at process exit. Never promise that a session note will survive a restart.
 
-Save only requested, low-risk facts. A change requires the original `topic`. If `remember` lacks this parameter, stop. Omitting it would create a separate note. For an approved cancellation, use the matching topic, e.g. `{"topic":"iris-exhibit","text":"Iris exhibit cancelled."}`. Confirm `saved` before reporting success.
+Save only requested, low-risk facts. A change requires the original `topic`. If `remember` lacks this parameter, stop. Omitting it would create a separate note. First recall the current entry in the writing client unless you just saved it. On `conflict`, read again and reconsider the change. Never retry blindly. Ask the host to review truncated or withheld entries.
+
+For an approved cancellation, use the matching topic, e.g. `{"topic":"iris-exhibit","text":"Iris exhibit cancelled."}`. Confirm `saved` before reporting success.
 
 ## Exchange text
 

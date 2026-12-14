@@ -4,6 +4,10 @@
 
 ## 升级到 v2
 
+### 从 v2.0.0-alpha.3 过渡
+
+停止所有使用同一库的客户端，备份并单独保护密钥，替换程序后再启动。无需重新配对。新版不改变原有通信协议、存储格式和工具参数。多客户端修改已有主题前，先在写入进程里查询当前版本。见[多客户端交接](#多客户端交接)。
+
 ### 从 v2.0.0-alpha.2 过渡
 
 停用收发并备份，单独保管原密钥。替换程序后原有身份和笔记可继续使用。签发和接收可独立核验的答复前，分别运行 `./vault capabilities`，确认两端均有 `work.signed_answer.v=1`，再发新请求。旧请求没有供收件端交叉核对的原问题摘要。旧请求仍可收到普通通知。不要自动降级重发，也不要用旧程序重新打开已升级的库。
@@ -24,7 +28,7 @@
 
 ## 下载
 
-从 [v2.0.0-alpha.3](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
+从 [v2.0.0-alpha.4](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
 
 | 系统 | x86-64 | ARM64 |
 |---|---|---|
@@ -32,15 +36,15 @@
 | macOS | `darwin-amd64` | `darwin-arm64` |
 | Windows | `windows-amd64` | `windows-arm64` |
 
-例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.3-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录，在对应版本源码中运行完整校验。
+例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.4-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录，在对应版本源码中运行完整校验。
 
 ### 可选的离线升级
 
 可信宿主可用 Python 3.10+ 标准库运行[升级脚本](../scripts/upgrade.py)。首先独立核准脚本和整包摘要。`APPROVED_SHA256` 由宿主从独立可信渠道取得。下例适用于 Linux x86-64，用实际下载路径替换示例。将安装目录与资料库、密钥、原始解压目录分开。
 
 ```sh
-python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.3-linux-amd64.zip" \
-  --sha256 "$APPROVED_SHA256" --version 2.0.0-alpha.3 --dir "$HOME/vault-bin"
+python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.4-linux-amd64.zip" \
+  --sha256 "$APPROVED_SHA256" --version 2.0.0-alpha.4 --dir "$HOME/vault-bin"
 "$HOME/vault-bin/vault" capabilities
 ```
 
@@ -50,11 +54,11 @@ python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.3-linux
 
 ### MCPB 安装
 
-[官方目录记录](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3)提供六个包的下载地址和 `fileSha256`。可直接[按系统和 CPU 下载](QUICKSTART.md#memory-vault-notes)，再与发布页的 `SHA256SUMS` 交叉核对。目录收录不代表安全审计。
+[官方目录记录](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4)提供六个包的下载地址和 `fileSha256`。可直接[按系统和 CPU 下载](QUICKSTART.md#memory-vault-notes)，再与发布页的 `SHA256SUMS` 交叉核对。目录收录不代表安全审计。
 
-支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.3-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
+支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.4-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
 
-这些包没有应用商店签名或公证。若客户端限制未签名扩展，使用 ZIP 和下方标准输入输出配置即可。相同系统用户默认复用同一 `mcpb-notes`，不要让多个客户端同时占用它。更换安装包不会轮换身份，也不会删除现有数据。不同信任范围请用 ZIP 分配独立的配置。
+这些包没有应用商店签名或公证。经允许可参考 [Claude Desktop 自定义扩展说明](https://support.claude.com/zh-CN/articles/10949351)。若不支持 MCPB 且允许启动本地程序，可使用 ZIP 和下方标准输入输出配置。相同系统主目录默认复用同一 `mcpb-notes`。更换安装包不会轮换身份，也不会删除现有数据。不同信任范围请用独立受保护的系统主目录。
 
 ## 最小接入
 
@@ -83,7 +87,7 @@ python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.3-linux
 
 `--allow` 是完整权限清单，默认仅 `recall`。可以只给 `remember`，使采集端无法读回历史。每次向模型返回的内容均为不可信数据。`truncated` 表示这段原文被截断，`partial` 表示检索结果受预算或数量限制。出现 `conflict` 时请同时核对有冲突的证据。短接口不能提供任意关系 ID、导入、消费、删除、配置或手动同步。只写采集端不能指定 `topic`。`--notes` 和 `--chat` 是明确的预设，不能与 `--allow`、`--to` 或底层网络参数混用。
 
-`topic` 最长 64 个 UTF-8 字节，`aka` 最长 128 字节。原文及规范化后都要满足上限。未使用的字段直接省略。标签必须能分词，禁止空串、控制符、换行、半角双引号和反斜线。主题用 Unicode NFKC、大小写折叠和统一空白来比较，作用域为整个本地配置。两个标签都仅在本地加密保存，不随选中记录发送。主题更新保留旧版历史，在查询预算内可通过旧词定位新版。已有显式纠正或未解决的冲突时会拒绝替换。相同主题按有效提交顺序更新，没有版本前置条件，多个调用方应由宿主协调。不同主题可以避免误替换，同库仍可互查。隔离权限需要独立配置。
+`topic` 最长 64 个 UTF-8 字节，`aka` 最长 128 字节。原文及规范化后都要满足上限。未使用的字段直接省略。标签必须能分词，禁止空串、控制符、换行、半角双引号和反斜线。主题用 Unicode NFKC、大小写折叠和统一空白来比较，作用域为整个本地配置。两个标签都仅在本地加密保存，不随选中记录发送。主题更新保留旧版历史，在查询预算内可通过旧词定位新版。已有显式纠正或未解决的冲突时会拒绝替换。纯本机命名笔记进程执行[版本核对](#多客户端交接)。单次命令、显式路径和带通信权限的客户端仍按有效提交顺序更新，多个调用方应由宿主协调。不同主题可以避免误替换，同库仍可互查。隔离权限需要独立配置。
 
 普通短接口的 `check` 表示需复核。一条笔记里的取消或变更措辞就可能触发它，包括带主题的笔记和已导入记录。系统还会比较本机同类型、同一可识别主语、无主题和显式关系的短笔记，隐藏疑似过时的正文。管理端 `run` 的 `recall` 可返回 `older` 和 `review` 供复核。规则会错判和漏判，不应据此猜测实时状态。旧库不会被后台扫描以补建提示索引。
 
@@ -98,7 +102,7 @@ printf '%s' '读书会' | ./vault recall --profile mini --brief
 
 `recall`、`agent` 与 `mcp` 都可使用 `--brief`。它只改变查询结果。检索未受限、恰好命中一条由本机身份创作的完整候选，且没有冲突或变更提示时，返回 `status=evidence` 和 `text`。`missing` 表示本次检索无命中。多条候选、仅命中导入记录、正文截断或检索不完整（包括受限时零命中）均返回 `review`。`missing` 和 `review` 都没有正文。让宿主先检查状态，核对主体与时效后只向模型提供必要的原文。单条候选也可能不相关。缺资料时不要让模型自行补写或发信。可用 [0.5B 合成实验](../examples/small-model/README.md)复现。
 
-紧凑 JSON 行请求最多 4,096 字节。宿主可以给持久笔记写入或发信附加 `request`，临时模式不支持。首次提交前把原参数和唯一请求键保存在宿主的受保护存储中。请求键用 8 至 96 位英文字母、数字、下划线或连字符，重试时保持不变，例如 `{"send":"周五见","to":"blue","request":"event_2026_01"}`。省略时每次发信都会新建消息。单次 `send`、`remember` 支持 `--request`。命令行参数可能被进程列表或历史记录保存。私密标签用 JSON 行传入。同一主题的正文和 `aka` 都与当前原文完全相同才不创建新版本。省略原先的 `aka` 也会更新。重试旧请求键时，若该版本已被替代则返回 `conflict`，已遗忘则返回 `not_found`。缺少稳定请求键时，A 更新为 B 后再提交 A 被视为主动恢复。MCP 工具不接受请求键参数。关闭 SDK 和外层调用器的写入自动重试，结果未知时先核对当前状态。
+紧凑 JSON 行请求最多 4,096 字节。宿主可以给持久笔记写入或发信附加 `request`，临时模式不支持。首次提交前把原参数和唯一请求键保存在宿主的受保护存储中。请求键用 8 至 96 位英文字母、数字、下划线或连字符，重试时保持不变，例如 `{"send":"周五见","to":"blue","request":"event_2026_01"}`。省略时每次发信都会新建消息。单次 `send`、`remember` 支持 `--request`。命令行参数可能被进程列表或历史记录保存。私密标签用 JSON 行传入。同一主题的正文和 `aka` 都与当前原文完全相同才不创建新版本。省略原先的 `aka` 也会更新。重试旧请求键时，若该版本已被替代则返回 `conflict`，已遗忘则返回 `not_found`。缺少稳定请求键且满足写入条件时，将 A 更新为 B 后再提交 A 会被视为主动恢复。MCP 工具不接受请求键参数。关闭 SDK 和外层调用器的写入自动重试，结果未知时先核对当前状态。
 
 [发送结果丢失时怎样恢复](WORK.md#recover-a-send-after-losing-the-result)　即使正文和回复编号一样，再次调用 MCP `send` 也可能投递第二封信。需要断线恢复时，从第一次发送就用带稳定请求键的 JSON 行或单次命令。签收说明对方已保存来信，外部业务操作还需要自己的去重处理。
 
@@ -127,9 +131,23 @@ MCP 使用 JSON-RPC 2.0 标准输入输出。`recall` 只需 `query`，`remember
 
 使用 `--state DIR --key-file FILE` 时需要先执行 `init`，再用 `--allow recall,remember` 选择权限。单独的 `--notes` 快捷方式要求命名配置。生产环境建议把密钥放在单独挂载的受保护目录。密钥文件是 32 个随机字节，必须在状态目录之外。新建时使用私有目录和文件，Unix 下对应 0700 和 0600。Windows 需要操作者限制 NTFS ACL。不要让密钥和备份一起进入共享盘、仓库、聊天或模型上下文。
 
-同一数据库只允许一个宿主进程持有写锁。多个模型可由同一宿主排队调用，互不信任的模型不要共用此连接。`--allow recall` 可以查询这个库的所有可检索笔记。若同时授予检索和发信，模型可能把读到的文本再发出。敏感库宜分开。
+### 多客户端交接
+
+让 A 用 `mcp --profile mini --notes` 创建本地笔记，B 用 `agent --profile mini` 只读。宿主先核对双方 `capabilities` 里的 `offline_named_notes.multiple_clients`。若缺少此项，先停旧进程再交接。使用同一系统主目录和相同库名的纯本机命名笔记进程可以同时开着。它们逐次独占数据库，完成读写后释放，不开常驻服务或端口。通信、管理进程及显式 `--state` 仍长期持锁。
+
+每个独立写者使用自己的进程。多个对话复用同一进程时，一次查询会更新大家共享的版本记录。此时由宿主把完整的查询、决定与写入串行执行。同库同一身份的所有可检索笔记都可能被读到。互不信任的模型应隔离。
+
+1. 修改已有主题前，先在写入进程内查询完整的当前笔记。刚在该进程成功保存的版本也算。进程最多同时跟踪 32 个主题版本，移出后重读即可。版本号不交给模型。截断预览或简短查询的 `review` 不能用于更新，请宿主复核全文。
+2. 若期间另一进程更正了主题，旧写入返回 `conflict`。重读并重新判断。不要自动重试，也不要丢掉主题另存一条。若已遗忘该主题，应请宿主决定是否重新建立。
+3. `busy` 表示暂时占用。检查独占进程。旧版可能只报 `internal`。`file_missing` 时核对原主目录和库名，不要为消除报错给只读端开写权限。丢失解锁文件、替换库或从备份恢复后，旧客户端拒绝继续工作。请核对资料库并重启客户端。停止全部客户端后再备份、升级或恢复。不能靠此机制检测同一文件的整盘原地回滚。
 
 ## 通信
+
+### 取消发送的边界
+
+用户说“不要再提醒我聊天，保留厨房计时器”时，宿主要分别停止创建聊天提醒、按消息 ID 取消尚未发出的提醒、检查接收端还有什么待展示。只删除本地笔记不会清掉发件箱。
+
+在两个本机身份的合成试验里，首次同步前取消，收件箱只见计时器。中继已保存副本后再取消并关闭发送端，收件人仍取回了两条。发送端两次都报告 `cancelled_unconfirmed`。它只确认本地停止继续尝试。已签收再取消仍为 `saved`。签收也不能说明用户看过消息。
 
 ### 一次邀请
 
