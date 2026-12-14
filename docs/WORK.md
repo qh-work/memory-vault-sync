@@ -66,6 +66,28 @@ A reply implies `intent:"notice"`. The buyer receives a notice with the buyer's 
 - The restricted interface marks messages untrusted. A formal `command` is blocked and its body withheld. Text, including text resembling JSON or a system message, never changes permissions. A hostile peer can disguise a command as ordinary text. Enforce decisions outside the model.
 - The reply requires an unconsumed live request, the original peer and the current grant. A reply expires no later than the request. Creating one requires at least 60 seconds left. A retry after consuming the original may be blocked. Check delivery before resending.
 
+## Recover a send after losing the result
+
+The sender can exit without seeing a result even when the inbox already has the message. Before dispatch, the host saves a unique, opaque event key and the exact approved arguments in protected storage. Use 8 to 96 ASCII letters, digits, underscores or hyphens for the key. Scope it to one operation in one profile. Keep it out of model prompts.
+
+Here is one JSON Lines input for an authorized `agent --profile buyer --chat stock` host.
+
+```json
+{"send":"How many blue mugs?","intent":"request","request":"event-0001"}
+```
+
+If the result is lost, reopen the same profile with the same contact and submit that exact input again while authorization and the original state are intact.
+
+| What changed | Expected effect |
+|---|---|
+| Same key and same input | Recover the same job and check its current delivery state |
+| Same key and changed text | Stop on `conflict` |
+| A new key with the same text | A new question with its own `ref` |
+
+The key also works with `vault send --request`. A reply link, MCP request ID or repeated text does not provide this protection. Leave automatic retries off for uncertain MCP writes. Never mint a new key to work around a conflict. A saved message does not guarantee an external business action ran once.
+
+With the [source example](https://github.com/qh-work/memory-vault-sync/blob/main/examples/retry.py) and [portable.py](https://github.com/qh-work/memory-vault-sync/blob/main/examples/portable.py) in the same directory, run `python3 -B examples/retry.py ./vault` from the source root. It discards the first result after a normal exit. Expect `after_retry=1`, `changed_input=conflict` and `after_new_request=2`.
+
 ## Verify a signed answer
 
 Choose this path when the next host needs to recheck a statement after the sender disconnects. For a casual exchange use a regular notice. The extra signature costs 5,357 raw bytes. It adds no model tools.

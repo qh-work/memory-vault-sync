@@ -56,7 +56,8 @@ async def trial(vault, node, homes, script):
 
     params = dict(command=vault, args=['mcp', '--profile', 'buyer', '--chat', 'stock'],
                   cwd=str(homes['buyer']), env=env(homes['buyer']))
-    async with MCPServerStdio(params=params, client_session_timeout_seconds=15) as buyer:
+    # A lost MCP result can follow a successful delivery. Do not issue another send.
+    async with MCPServerStdio(params=params, client_session_timeout_seconds=15, max_retry_attempts=0) as buyer:
         check(sorted(t.name for t in await buyer.list_tools()) == ['receive', 'send'], 'grant')
         child = await asyncio.create_subprocess_exec(node, str(script), vault, cwd=homes['stock'],
                     env=dict(env(homes['stock']), VAULT_TRIAL_HOME=str(homes['stock'])),
