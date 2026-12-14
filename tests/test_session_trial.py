@@ -13,6 +13,23 @@ from test_protocol import BIN, ROOT
 
 
 class SessionTrial(unittest.TestCase):
+    def test_client_examples_start_the_same_temporary_server(self):
+        data = json.loads((ROOT / ".well-known/agent-memory.json").read_bytes())
+        args = data["host_examples"]["temporary_mcp_args"]
+        self.assertEqual(args, ["mcp", "--session"])
+        guide = (ROOT / "docs/QUICKSTART.md").read_text(encoding="utf-8")
+        command, = (shlex.split(line) for line in guide.splitlines() if line.startswith("codex mcp add "))
+        self.assertEqual(command[:6], ["codex", "mcp", "add", "memory-vault", "--", "/absolute/path/to/vault"])
+        self.assertEqual(command[6:], args)
+        section = guide.split("### Codex and VS Code", 1)[1].split("\n### ", 1)[0]
+        configs = [json.loads(block.split("```", 1)[0]) for block in section.split("```json\n")[1:]]
+        editor, = (block for block in configs if "servers" in block)
+        copilot, = (block for block in configs if "mcpServers" in block)
+        server = {"type": "stdio", "command": command[5], "args": args}
+        self.assertEqual(editor, {"servers": {"memoryVault": server}})
+        self.assertEqual(copilot, {"mcpServers": {"memoryVault": {
+            **server, "tools": ["recall", "remember"]}}})
+
     def test_discovery_and_quickstarts(self):
         data = json.loads((ROOT / ".well-known" / "agent-memory.json").read_bytes())
         trial = data["session_trial"]
