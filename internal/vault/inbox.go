@@ -12,7 +12,8 @@ type Delivery struct {
 	ID      string `json:"id"`
 	From    string `json:"from"`
 	Created int64  `json:"created"`
-	Ref     string `json:"-"` // local preview handle only
+	Expires int64  `json:"expires,omitzero"` // verified request deadline for the operator
+	Ref     string `json:"-"`                // local preview handle only
 	p.Content
 }
 type savedMessage struct {
@@ -152,11 +153,9 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 			return err
 		}
 		message := Delivery{Seq: seq, ID: id, From: packet.From, Created: packet.Created, Content: c}
-		if err := s.Put(tx, "inbox", s.Number(seq), message); err != nil {
-			return err
-		}
 		saved := savedMessage{Receipt: receipt, Seq: seq, Expires: packet.Expires, Epoch: peer.Epoch, Bytes: charge, Generation: gen}
 		if c.Work != nil && c.Work.Kind == "request" {
+			message.Expires = packet.Expires
 			saved.Request = true
 			k := tx.Blind("reply", requestRef(tx, id))
 			if _, exists, err := s.Get[string](tx, "replies", k); err != nil {
@@ -167,6 +166,9 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 			if err := s.Put(tx, "replies", k, id); err != nil {
 				return err
 			}
+		}
+		if err := s.Put(tx, "inbox", s.Number(seq), message); err != nil {
+			return err
 		}
 		if peer.Pair != nil {
 			if peer.Pair.Received >= p.MaxRevision {

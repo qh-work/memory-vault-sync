@@ -70,13 +70,20 @@ func (r Record) Verify(author string, now int64) error {
 
 // Content is encrypted for the destination. No message grants execution rights.
 type Content struct {
-	Text    string   `json:"text,omitempty"`
-	Records []Record `json:"records,omitempty"`
-	ReplyTo string   `json:"reply_to,omitempty"`
-	Work    *Work    `json:"work,omitempty"`
+	Text    string        `json:"text,omitempty"`
+	Records []Record      `json:"records,omitempty"`
+	ReplyTo string        `json:"reply_to,omitempty"`
+	Work    *Work         `json:"work,omitempty"`
+	Answer  *SignedAnswer `json:"answer,omitempty"`
 }
 
 func (c Content) Validate(author string, now int64) error {
+	if c.Answer != nil {
+		if err := c.CheckWork(); err != nil {
+			return err
+		}
+		return c.Answer.authenticate(author, now)
+	}
 	if c.Work != nil {
 		return c.CheckWork()
 	}
@@ -109,6 +116,14 @@ type Header struct {
 	Created int64  `json:"created"`
 	Expires int64  `json:"expires"`
 }
+
+func (c Content) validatePacket(h Header, now int64) error {
+	if a := c.Answer; a != nil && (a.To != h.To || a.AsOf > h.Created || a.Expires != h.Expires) {
+		return ErrAuth
+	}
+	return c.Validate(h.From, now)
+}
+
 type commitment struct {
 	Header
 	Digest string `json:"digest"`
@@ -145,7 +160,7 @@ func (i *Identity) Seal(to Card, c Content, ttl int64, now time.Time) (Packet, e
 	if err := to.Verify(now.Unix()); err != nil {
 		return Packet{}, err
 	}
-	if err := c.Validate(i.ID, now.Unix()); err != nil {
+	if err := c.validatePacket(Header{i.ID, to.ID, now.Unix(), now.Unix() + ttl}, now.Unix()); err != nil {
 		return Packet{}, err
 	}
 	return i.sealValue(to, c, ttl, now, "hpke")
@@ -187,7 +202,10 @@ func (i *Identity) Open(p Packet, now int64) (Content, error) {
 	if err := i.openValue(p, now, "hpke", &c); err != nil {
 		return Content{}, err
 	}
-	return c, c.Validate(p.From, now)
+	if err := c.validatePacket(p.Header, now); err != nil {
+		return Content{}, err
+	}
+	return c, nil
 }
 
 func (i *Identity) openValue(p Packet, now int64, role string, value any) error {

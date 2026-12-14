@@ -11,6 +11,13 @@ type Work struct {
 // its direction and the current grants before applying a decision.
 func (c Content) CheckWork() error {
 	w := c.Work
+	if a := c.Answer; a != nil {
+		if w == nil || w.V != 1 || w.Kind != "notice" || w.Memory != "" ||
+			c.Text != "" || len(c.Records) != 0 || c.ReplyTo != a.ReplyTo || len(a.Signature) != SignatureSize {
+			return ErrInvalid
+		}
+		return a.AnswerClaim.check()
+	}
 	if w == nil {
 		return nil
 	}

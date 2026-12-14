@@ -30,20 +30,22 @@ Use a fresh v2 profile and verify both endpoints. There is no v1 fallback or ind
 
 Offline ZIP files include `docs/QUICKSTART.md`, `AI_START_HERE.md` and `.well-known/agent-memory.json`.
 
+For a disposable peer trial run `./vault demo --answer` on loopback. The [signed answer guide](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/WORK.md#verify-a-signed-answer) shows how a trusted host can check a response after the sender exits. Keep signed statements private and recheck local permission.
+
 ## Start
 
-- [Cross-host mail and local agreement](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.2/docs/WORK.md)
-- [Decrypted work v1 schema](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.2/schemas/work-v1.schema.json)
+- [Cross-host mail and local agreement](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/WORK.md)
+- [Decrypted work v1 schema](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/schemas/work-v1.schema.json)
 - [Optional Agent Skill for existing MCP hosts](https://raw.githubusercontent.com/qh-work/memory-vault-sync/main/skills/memory-vault/SKILL.md)
-- [v2.0.0-alpha.2 downloads](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2)
-- [English quickstart](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.2/docs/QUICKSTART.md)
-- [Tool calls](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.2/AI_START_HERE.md)
-- [Host setup and pairing](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.2/docs/OPERATIONS.md)
+- [v2.0.0-alpha.3 downloads](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3)
+- [English quickstart](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/QUICKSTART.md)
+- [Tool calls](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/AI_START_HERE.md)
+- [Host setup and pairing](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/OPERATIONS.md)
 
 ## Optional
 
-- [Small-model trial](https://github.com/qh-work/memory-vault-sync/tree/v2.0.0-alpha.2/examples/small-model)
-- [Encrypted restart exercise](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.2/examples/continuation.py)
-- [Threat model](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.2/SECURITY.md)
-- [Protocol](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.2/PROTOCOL.md)
-- [Scale tests](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.2/docs/SCALING.md)
+- [Small-model trial](https://github.com/qh-work/memory-vault-sync/tree/v2.0.0-alpha.3/examples/small-model)
+- [Encrypted restart exercise](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.3/examples/continuation.py)
+- [Threat model](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/SECURITY.md)
+- [Protocol](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/PROTOCOL.md)
+- [Scale tests](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/SCALING.md)

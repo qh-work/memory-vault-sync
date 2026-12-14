@@ -87,6 +87,9 @@ class Vault(_Endpoint):
     """Operator API. An optional work object on send is returned by receive.
 
     A sender may supply work={"v": 1, "kind": "request", "memory": "review"}.
+    For signed answers, pin the full question and packet ID at send time.
+    Admins can call "answer" for a live request with a known expires value.
+    See examples/answer.py for offline verification after the peers exit.
     Memory hints never save notes. Commands and agreements require admin.
     To agree, pass the proposal packet ID as reply_to and the SHA-256 hex
     digest of the full reviewed UTF-8 text as terms_sha256.

@@ -27,6 +27,26 @@ export type Post = { request: string; to: string; ttl?: number } & (
   | { work: Work & { kind: 'decline' | 'withdraw' }; reply_to: string }
 );
 
+/** Admin only. Reuse the entire input on retry, including both Unix times. */
+export interface AnswerArgs {
+  request: string;
+  to: string;
+  reply_to: string;
+  question: string;
+  rule: string;
+  statement: string;
+  as_of: number;
+  expires: number;
+}
+
+/** Portable plaintext. Verify with locally pinned context before interpreting it. */
+export interface SignedAnswer extends Omit<AnswerArgs, 'request' | 'question'> {
+  v: 1;
+  from: string;
+  question_sha256: string;
+  signature: string;
+}
+
 export interface Delivery {
   id: string;
   seq: number;
@@ -36,6 +56,9 @@ export interface Delivery {
   records?: unknown[];
   reply_to?: string;
   work?: Work;
+  /** Authenticated deadline of a new incoming work request. */
+  expires?: number;
+  answer?: SignedAnswer;
 }
 
 export interface Progress {
@@ -74,6 +97,7 @@ export declare class Vault {
   constructor(binary: string, state: string, keyFile: string, options?: Options);
   /** A saved receipt confirms delivery only. */
   call(op: 'send', args: Post): Promise<Progress>;
+  call(op: 'answer', args: AnswerArgs): Promise<Progress>;
   call(op: 'progress' | 'retry', args: { id: string }): Promise<Progress>;
   call(op: 'agreement', args: { id: string }): Promise<Agreement>;
   call(op: 'withdraw', args: { id: string }): Promise<{ local: 'withdrawn'; notification_sent: false }>;

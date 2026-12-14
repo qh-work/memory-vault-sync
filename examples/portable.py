@@ -89,7 +89,8 @@ def run(binary):
             answers = {}
             for m in inbox["messages"]:
                 check(m["from"] == "stock" and m["intent"] == "notice" and m["disposition"] == "info"
-                      and not m.get("truncated") and m.get("ref") in quantities, "unmatched notice")
+                      and not m.get("withheld") and not m.get("truncated")
+                      and m.get("ref") in quantities, "unmatched notice")
                 n = quantities[m["ref"]]
                 check(n not in answers and m["text"] in ("Yes", "No"), "unexpected answer")
                 answers[n] = m["text"]

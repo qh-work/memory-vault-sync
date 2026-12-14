@@ -6,7 +6,7 @@ Try this when you want two different host frameworks to exchange messages. Each 
 
 ## Reproduce on Linux
 
-Use a source checkout containing this directory and a verified [v2 alpha.2 native ZIP](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2). Check the archive digest before extraction. The released ZIP predates this optional SDK example. The scripts assume a trusted executable and do not verify its provenance.
+Use a source checkout containing this directory and a verified [v2 alpha.3 native ZIP](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3). Check the archive digest before extraction. This optional SDK example is available in the source tree. The scripts assume a trusted executable and do not verify its provenance.
 
 The steps below use Python 3.12, Node 24 and npm. Dependency installation needs package access or a populated cache. Running the example needs loopback only. From this directory, substitute the path to your extracted binary.
 

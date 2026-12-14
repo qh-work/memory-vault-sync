@@ -1,0 +1,79 @@
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+
+	p "github.com/qh-work/memory-vault-sync/internal/protocol"
+)
+
+func TestVerifyAnswerWithoutProfile(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	author, err := p.NewIdentity(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Unix()
+	const question = "Tray A\n How many? "
+	c := p.AnswerClaim{
+		V: 1, From: author.ID, To: p.RandomID(), ReplyTo: p.RandomID(), QuestionSHA256: p.Digest([]byte(question)),
+		Rule: "example/v1", Statement: "available_upper_bound=0", AsOf: now - 5, Expires: now + 300,
+	}
+	a, err := author.SignAnswer(c, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input answerCheck
+	input.Answer = *a
+	e := &input.Expected
+	e.From, e.To, e.ReplyTo, e.Question, e.Rule, e.MaxAge = c.From, c.To, c.ReplyTo, question, c.Rule, 60
+	data, err := p.Encode(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := run(t.Context(), []string{"verify-answer"}, bytes.NewReader(data), &out); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := p.Encode(map[string]any{
+		"authority": "untrusted_evidence_only", "executable": false, "untrusted": true,
+		"ok": true, "statement": c.Statement, "as_of": c.AsOf, "expires": c.Expires,
+	})
+	if !bytes.Equal(out.Bytes(), append(want, '\n')) {
+		t.Fatal("unexpected verification output")
+	}
+	reject := func(line string, unix int64) {
+		t.Helper()
+		out.Reset()
+		err := verifyAnswer(strings.NewReader(line), &out, func() time.Time { return time.Unix(unix, 0) })
+		if err == nil || out.Len() != 0 {
+			t.Fatal("invalid input reached the host")
+		}
+	}
+	raw := string(data)
+	reject(raw, c.AsOf-1)
+	reject(raw, c.AsOf+e.MaxAge+1)
+	reject(raw, c.Expires)
+	reject(raw+" {}", now)
+	reject(raw+strings.Repeat(" ", p.MaxFrame), now)
+	reject(`{"now":1,`+raw[1:], now)
+	reject(strings.Replace(raw, `"max_age":60`, `"max_age":1,"max_age":60`, 1), now)
+	reject(strings.Replace(raw, `"max_age":60`, `"max_age":null`, 1), now)
+	reject(strings.Replace(raw, "How many? ", "How many?", 1), now)
+	reject(strings.Replace(raw, "=0", "=1", 1), now)
+	for _, field := range []string{"from", "to", "reply_to", "question", "rule", "max_age"} {
+		fields := map[string]any{"from": c.From, "to": c.To, "reply_to": c.ReplyTo, "question": question, "rule": c.Rule, "max_age": 60}
+		delete(fields, field)
+		b, err := p.Encode(map[string]any{"answer": a, "expected": fields})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reject(string(b), now)
+	}
+	if err := run(t.Context(), []string{"verify-answer", "--profile", "test"}, nil, &out); err != p.ErrInvalid {
+		t.Fatal("offline verifier accepted profile flags")
+	}
+}

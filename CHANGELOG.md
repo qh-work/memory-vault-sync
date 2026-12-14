@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0.0-alpha.3
+
+- Run `vault demo --answer` with no account or extra runtime. Two disposable peers check a signed upper bound over loopback.
+- A trusted host can sign a time-limited statement for a live request with `answer`. The recipient can check it offline with `verify-answer`, independent local expectations and both signatures. The [report example](examples/answer.py) shows how stale data can still carry a valid signature. Model tools withhold the statement.
+- Discover an offline, disposable [first-run trial](.well-known/agent-memory.json) and check every reply. Run two sessions to verify that temporary notes disappear on restart.
+
+Back up v2 profiles and protect their keys separately. Update both endpoints and create a new request before using signed answers. Ordinary replies still work for existing requests. Keep older binaries away from upgraded profiles.
+
 ## v2.0.0-alpha.2
 
 - Exchange typed notices and requests with local reply references. Match answers across reordered delivery. Commands stay off the model's execution path. Publish the [work v1 schema](schemas/work-v1.schema.json) and [Python and Node exercise](examples/portable.py).

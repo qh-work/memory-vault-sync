@@ -151,6 +151,12 @@ func (s *Server) run(ctx context.Context, r Request) (any, error) {
 		return nil, p.ErrAuth
 	}
 	switch r.Op {
+	case "answer":
+		var a v.AnswerArgs
+		if err := decode(&a); err != nil {
+			return nil, err
+		}
+		return vault.Answer(a)
 	case "withdraw":
 		var a byID
 		if err := decode(&a); err != nil {

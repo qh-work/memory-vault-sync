@@ -27,8 +27,10 @@ import (
 const help = `Memory Vault — encrypted peer memory and agent mail
 
 vault demo                         Run a disposable loopback exchange
+vault demo --answer                Check a signed stock limit over loopback
 vault version                      Print the release version
 vault capabilities                 Describe the installed binary without opening a profile
+vault verify-answer                Check a signed answer against local expectations from stdin
 vault init    --profile NAME
 vault remember --profile NAME [--topic NAME] [--aka WORDS]   Read one note from stdin
 vault recall   --profile NAME [--brief]                      Read one query from stdin
@@ -347,7 +349,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return p.ErrInvalid
 	}
 	switch args[0] {
-	case "help", "--help", "-h", "version", "--version", "demo", "capabilities":
+	case "help", "--help", "-h", "version", "--version", "capabilities", "verify-answer":
 		if len(args) != 1 {
 			return p.ErrInvalid
 		}
@@ -361,8 +363,13 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return err
 	case "capabilities":
 		return output(out, api.Capabilities())
+	case "verify-answer":
+		return verifyAnswer(in, out, time.Now)
 	case "demo":
-		return demo(ctx, out)
+		if len(args) != 1 && (len(args) != 2 || args[1] != "--answer") {
+			return p.ErrInvalid
+		}
+		return demo(ctx, out, len(args) == 2)
 	}
 	command := args[0]
 	c, err := parse(command, args[1:])

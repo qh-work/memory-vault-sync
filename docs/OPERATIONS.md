@@ -4,6 +4,12 @@
 
 ## 升级到 v2
 
+### 从 v2.0.0-alpha.2 过渡
+
+停用收发并备份，单独保管原密钥。替换程序后原有身份和笔记可继续使用。签发和接收可独立核验的答复前，分别运行 `./vault capabilities`，确认两端均有 `work.signed_answer.v=1`，再发新请求。旧请求没有供收件端交叉核对的原问题摘要。旧请求仍可收到普通通知。不要自动降级重发，也不要用旧程序重新打开已升级的库。
+
+**签名答复**　先用 `./vault demo --answer` 试一次。实际请求由可信宿主通过 `run --send` 发出，保留返回的完整 ID、原文和本地规则。签发端读出请求和到期时间，逐字核对后用 `run --admin` 的 `answer` 签发限时声明。收件宿主可在原进程退出后用 `verify-answer` 离线复验。独立保存的预期值不能从来信里照抄。授权、撤销和实际业务数据仍由本机复查。详见[完整参数](WORK.md#verify-a-signed-answer)。
+
 ### 从 v2.0.0-alpha.1 过渡
 
 1. 先在各端停用自动收发，分别核对版本和身份，保存备份与原密钥。把已核验的新程序装到专用目录。升级保留 v2 配置，原来的聊天和笔记可以继续用。
@@ -18,7 +24,7 @@
 
 ## 下载
 
-从 [v2.0.0-alpha.2](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
+从 [v2.0.0-alpha.3](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
 
 | 系统 | x86-64 | ARM64 |
 |---|---|---|
@@ -26,15 +32,15 @@
 | macOS | `darwin-amd64` | `darwin-arm64` |
 | Windows | `windows-amd64` | `windows-arm64` |
 
-例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.2-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录，在对应版本源码中运行完整校验。
+例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.3-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`manifest.json` 和 `SHA256SUMS` 到一个空目录，在对应版本源码中运行完整校验。
 
 ### 可选的离线升级
 
 可信宿主可用 Python 3.10+ 标准库运行[升级脚本](../scripts/upgrade.py)。首先独立核准脚本和整包摘要。`APPROVED_SHA256` 由宿主从独立可信渠道取得。下例适用于 Linux x86-64，用实际下载路径替换示例。将安装目录与资料库、密钥、原始解压目录分开。
 
 ```sh
-python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.2-linux-amd64.zip" \
-  --sha256 "$APPROVED_SHA256" --version 2.0.0-alpha.2 --dir "$HOME/vault-bin"
+python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.3-linux-amd64.zip" \
+  --sha256 "$APPROVED_SHA256" --version 2.0.0-alpha.3 --dir "$HOME/vault-bin"
 "$HOME/vault-bin/vault" capabilities
 ```
 
@@ -44,7 +50,7 @@ python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.2-linux
 
 ### MCPB 安装
 
-支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.2-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
+支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.3-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
 
 这些包没有应用商店签名或公证。若客户端限制未签名扩展，使用 ZIP 和下方标准输入输出配置即可。相同系统用户默认复用同一 `mcpb-notes`，不要让多个客户端同时占用它。更换安装包不会轮换身份，也不会删除现有数据。不同信任范围请用 ZIP 分配独立的配置。
 

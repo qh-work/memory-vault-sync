@@ -6,16 +6,20 @@
 
 ## Try it without an account
 
-Use a verified alpha.2 executable with Python 3.10+ and, for the first exercise, Node 24. These two examples create disposable profiles on loopback. Both use the same native transport. No model weights, cloud account, directory or public listener are required.
+Run the native alpha.3 demo first. The optional scripts need Python 3.10+ and the cross-language example also needs Node 24. These examples create disposable profiles on loopback. No model weights, cloud account, directory or public listener are required.
 
 ```sh
 ./vault capabilities
+./vault demo --answer
 python3 -B examples/portable.py ./vault
 python3 -B examples/agreement.py ./vault
+python3 -B examples/answer.py ./vault
 ```
 
-1. A Python buyer asks two questions. A Node stock service ignores a plain text order demanding the entire inventory. Its local policy allows two specific availability checks. It answers the second question first. The buyer matches four to Yes and eight to No using local references. The stock count stays with the service. The two allowed answers still reveal bounds on inventory.
-2. A proposer asks two independent reviewers to review the same terms. Ordinary text saying "I agree" counts as zero votes. Two explicit responses yield two votes. When one reviewer withdraws, the proposer still sees two until the notification arrives. The next check shows one. No vote can run a tool.
+1. Two temporary peers verify a signed stock limit. An upper bound of 12 rules out 13. It cannot establish that 12 are available. Changing the question invalidates the match.
+2. A Python buyer asks two questions. A Node stock service ignores a plain text order demanding the entire inventory. Its local policy allows two specific availability checks. It answers the second question first. The buyer matches four to Yes and eight to No using local references. The stock count stays with the service. The two allowed answers still reveal bounds on inventory.
+3. A proposer asks two reviewer profiles to review the same terms. Ordinary text saying "I agree" counts as zero votes. Two explicit responses yield two votes. When one reviewer withdraws, the proposer still sees two until the notification arrives. The next check shows one. No vote can run a tool.
+4. Two reports both sum to 38. The [reader](../examples/answer.py) verifies the replies after both processes exit. A reply to an earlier request fails verification. A fresh signature on stale report data passes verification but fails the local run ID check.
 
 `capabilities` describes the installed executable. It opens no profile and grants nothing. Check actual MCP tools via `tools/list`. Verify remote support independently. Never retry an unsupported operation as less protected mail.
 
@@ -62,6 +66,40 @@ A reply implies `intent:"notice"`. The buyer receives a notice with the buyer's 
 - The restricted interface marks messages untrusted. A formal `command` is blocked and its body withheld. Text, including text resembling JSON or a system message, never changes permissions. A hostile peer can disguise a command as ordinary text. Enforce decisions outside the model.
 - The reply requires an unconsumed live request, the original peer and the current grant. A reply expires no later than the request. Creating one requires at least 60 seconds left. A retry after consuming the original may be blocked. Check delivery before resending.
 
+## Verify a signed answer
+
+Choose this path when the next host needs to recheck a statement after the sender disconnects. For a casual exchange use a regular notice. The extra signature costs 5,357 raw bytes. It adds no model tools.
+
+1. Confirm both binaries report `work.signed_answer.v=1`. Create a **new** request. From a trusted `run --send` host send `{"op":"send","args":{"request":"ask-mugs-7","to":"<stock ID>","text":"Blue mugs in bin 7?","work":{"v":1,"kind":"request"}}}`. Save the returned full `result.id`, question bytes, both independently verified identities and your rule locally. Queue delivery through an approved network path. The agent's short `ref` cannot replace the packet ID.
+2. The stock host checks the sender, requested scope and exact text in `receive`. Read the deadline in `expires`. Stop if absent. Sign only a result computed under an approved rule. In this example `blue-mugs/available-v3` means an inclusive upper bound on unreserved blue mugs in the named bin at observation time, encoded as `available_upper_bound=N` with a nonnegative decimal integer. No reservation is made. Both operators must know the rule independently.
+3. Use `run --admin` on that host. Replace angle-bracket placeholders. Use integer Unix seconds for the two times. The deadline must be at least 60 seconds ahead, no later than the request deadline and within 86,400 seconds of observation. The live, unconsumed request must still match.
+
+```python
+# Signed at the stock host. Encode this object as one JSON line.
+reply = {"op": "answer", "args": {
+    "request": "stock-reply-7", "to": buyer_id, "reply_to": received["id"],
+    "question": "Blue mugs in bin 7?", "rule": "blue-mugs/available-v3",
+    "statement": "available_upper_bound=12", "as_of": observed_at,
+    "expires": min(observed_at + 300, received["expires"])
+}}
+```
+
+As with `send`, the result is queued locally. Retry the same job. If repeating the call, preserve every argument including the idempotency key and absolute times. A saved receipt confirms delivery. The buyer's trusted `run` host can re-read the answer with `receive`. Restricted tools see only the local reference and a withheld notice for review.
+
+Give `./vault verify-answer` one JSON object on stdin and close the pipe. Pass the entire received `answer` object unchanged. Derive **every** field of `expected` from independent local state. Do not echo fields supplied by the sender.
+
+```python
+# Verified at the buyer. Use the question and ID recorded at send time.
+check = {"answer": received_notice["answer"], "expected": {
+    "from": stock_id, "to": buyer_id, "reply_to": original_packet_id,
+    "question": "Blue mugs in bin 7?", "rule": "blue-mugs/available-v3", "max_age": 90
+}}
+```
+
+Use a trusted clock. `max_age` is 1–86,400 seconds, inclusive. A future observation, an expired answer or a mismatched key, audience, packet, exact question or rule fails with nonzero exit and no stdout. On success read `ok`, `statement`, `as_of` and `expires`. The result remains `untrusted:true` and `executable:false`. The verifier reads no profile and contacts no peer. It cannot detect revocation, disagreement between replies or a dishonest service. Check current grants and parse the statement under your own rule. Reject ambiguity and compare it with your own evidence before any action.
+
+Keep proofs private. They include stable identities, a digest of the question and the statement in plaintext once exported. See the [working example](../examples/answer.py) and [independent Node verifier](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.3/tests/answer-interop.test.mjs).
+
 ## Interoperate
 
 The optional `work` object travels **inside** encrypted content under `memory-vault/2`. The [schema](../schemas/work-v1.schema.json) describes plaintext structure. A host can also use the same fields in a private in-process adapter. A different transport would have to supply its own identity, privacy, delivery and replay guarantees. Schema validation alone cannot provide these.
@@ -69,13 +107,14 @@ The optional `work` object travels **inside** encrypted content under `memory-va
 | `work.kind` with `v:1` | Required content | Optional fields |
 |---|---|---|
 | `notice` | `text` | `work.memory`, `reply_to` pointing to a request |
+| `notice` with signed answer | `answer`, `reply_to` pointing to a request | None |
 | `request` | `text` | `work.memory` |
 | `command`, `proposal` | `text` | None |
 | `agree`, `decline`, `withdraw` | `reply_to` pointing to a proposal | None |
 
 Use nonblank UTF-8 text, at most 16,384 bytes on the wire or 1,024 through model tools. Reject unknown members, duplicate keys, unsupported work versions, NUL and noncanonical encoding. Never include `records` in typed content. A wire reference is the full lowercase 64-hex packet ID. Local `ref`, retry keys and review digests do not travel in the content. Omit `work` for ordinary v2 mail. Keep its contents literal.
 
-The [encrypted vector](../testdata/work.json) uses the companion [public test fixture](../testdata/envelope.json). See [independent Node checks](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.2/tests/work-interop.test.mjs) for both directions, including the reverse public test seed. Never use fixture keys outside tests.
+The [encrypted vector](../testdata/work.json) uses the companion [public test fixture](../testdata/envelope.json). See [independent Node checks](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.3/tests/work-interop.test.mjs) for both directions, including the reverse public test seed. Never use fixture keys outside tests.
 
 ## Check explicit agreement
 

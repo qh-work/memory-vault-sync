@@ -52,6 +52,12 @@ func (j job) dueKey() string { return s.Number(uint64(j.Next)) + s.Number(j.Seq)
 // Send is always local. The exact signed packet, schedule and idempotency
 // result are committed before the caller sees a message ID.
 func (v *Vault) Send(post Post) (Progress, error) {
+	return v.send(post, nil)
+}
+
+// A signed answer uses the same request-key namespace as ordinary sends.
+// Bind the original host input, never a randomized signature or a relative TTL.
+func (v *Vault) send(post Post, answer *AnswerArgs) (Progress, error) {
 	if !p.ValidID(post.To) || len(post.Memories) > p.MaxAttachments {
 		return Progress{}, p.ErrInvalid
 	}
@@ -67,9 +73,13 @@ func (v *Vault) Send(post Post) (Progress, error) {
 	} else if !p.ValidID(post.Terms) {
 		return Progress{}, p.ErrInvalid
 	}
+	var input any = post
+	if answer != nil {
+		input = *answer
+	}
 	var progress Progress
 	err := v.db.Update(func(tx *s.Tx) error {
-		id, err := once(tx, "send", post.Request, post, func() (string, error) {
+		id, err := once(tx, "send", post.Request, input, func() (string, error) {
 			now := v.now()
 			c, err := active(tx, post.To, now.Unix())
 			if err != nil {
@@ -103,11 +113,19 @@ func (v *Vault) Send(post Post) (Progress, error) {
 				ttl = 86400
 			}
 			if post.Work != nil {
-				if err := body.CheckWork(); err != nil {
+				if answer == nil {
+					if err := body.CheckWork(); err != nil {
+						return "", err
+					}
+				}
+				if err := prepareWork(tx, c, post, answer, now.Unix(), &ttl); err != nil {
 					return "", err
 				}
-				if err := prepareWork(tx, c, post, now.Unix(), &ttl); err != nil {
-					return "", err
+				if answer != nil {
+					body.Answer, err = v.self.SignAnswer(answer.claim(v.ID()), now.Unix())
+					if err != nil {
+						return "", err
+					}
 				}
 			}
 			packet, err := v.self.Seal(c.Card, body, ttl, now)
@@ -246,6 +264,11 @@ func (v *Vault) attempt(ctx context.Context, id string) (Progress, error) {
 		if j.Guard != nil && !j.Guard.mayRetry(tx, dest, now) {
 			blocked = true
 			return nil
+		}
+		// A backward clock correction can make a queued answer premature.
+		// Keep the exact packet pending until its signed time is current.
+		if j.Guard != nil && j.Guard.AnswerAsOf > now {
+			return p.ErrExpired
 		}
 		for _, r := range j.Routes {
 			c, err := active(tx, r.ID, now)

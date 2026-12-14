@@ -31,9 +31,11 @@ type proposal struct {
 }
 
 type workGuard struct {
-	Generation string
-	Target     string
-	Kind       string
+	Generation     string
+	Target         string
+	Kind           string
+	QuestionSHA256 string `json:",omitempty"`
+	AnswerAsOf     int64  `json:",omitzero"`
 }
 
 func generation(tx *s.Tx) (string, error) {
@@ -76,7 +78,7 @@ func currentProposal(tx *s.Tx, id string, now int64) (proposal, error) {
 
 // A host accepting terms supplies the digest of the complete text it reviewed.
 // A preview, a matching topic, and a transport receipt are all insufficient.
-func prepareWork(tx *s.Tx, c contact, post Post, now int64, ttl *int64) error {
+func prepareWork(tx *s.Tx, c contact, post Post, answer *AnswerArgs, now int64, ttl *int64) error {
 	if err := clockOK(tx, now); err != nil {
 		return err
 	}
@@ -92,11 +94,18 @@ func prepareWork(tx *s.Tx, c contact, post Post, now int64, ttl *int64) error {
 		return nil
 	}
 	if post.Work.Kind == "notice" {
-		end, err := inboundRequest(tx, c, post.ReplyTo, now)
+		request, err := inboundRequest(tx, c, post.ReplyTo, now)
 		if err != nil {
 			return err
 		}
-		*ttl = min(*ttl, end-now)
+		if answer != nil {
+			if err := answer.checkRequest(tx, request, now); err != nil {
+				return err
+			}
+			*ttl = answer.Expires - now
+			return nil
+		}
+		*ttl = min(*ttl, request.Expires-now)
 		if *ttl < 60 {
 			return p.ErrExpired
 		}
@@ -154,11 +163,19 @@ func trackWork(tx *s.Tx, c contact, body p.Content, id string, expires, now int6
 	g := &workGuard{Generation: gen, Kind: body.Work.Kind, Target: body.ReplyTo}
 	switch g.Kind {
 	case "notice":
+		if here && body.Answer != nil {
+			g.AnswerAsOf = body.Answer.AsOf
+		}
 		if !here && body.ReplyTo != "" {
-			return g, outgoingRequest(tx, c.Card.ID, body.ReplyTo, gen, c.Epoch, expires, now)
+			return g, outgoingRequest(tx, c.Card.ID, body, gen, c.Epoch, expires, now)
 		}
 		return g, nil
-	case "request", "command":
+	case "request":
+		if here {
+			g.QuestionSHA256 = p.Digest([]byte(body.Text))
+		}
+		return g, nil
+	case "command":
 		return g, nil
 	case "proposal":
 		if !c.Allow.Send || !c.Allow.Receive {

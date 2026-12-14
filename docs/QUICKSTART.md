@@ -1,6 +1,6 @@
 # Try Memory Vault locally
 
-[Download v2.0.0-alpha.2](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
+[Download v2.0.0-alpha.3](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
 
 Local notes work even when the host forbids sockets. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
 
@@ -8,22 +8,33 @@ Local notes work even when the host forbids sockets. The executable needs no add
 
 **Upgrading from v2 alpha.1?** Stop existing processes and back up the profile and unlock key. Replace the executable on each endpoint. Keep the v2 identity. Do not reopen upgraded state with an older binary. Wait for both endpoints to support work v1 before sending typed mail. Existing combinations of persistent notes and mail require explicit `--bridge-notes`.
 
+**Already on v2 alpha.2?** Back up your profile and keep its key separately. Stop the hosts. Update both ends before sending a fresh request for a signed answer. Never open an upgraded profile with an older executable.
+
+## A signed reply in one command
+
+Run `./vault demo --answer`. Two temporary peers use encrypted loopback connections. A signed limit of 12 rules out 13 mugs. It cannot guarantee 12. Look for `"wrong_question_rejected":true` when the buyer tries the same answer against a different question. Nothing is ordered. See [how to verify an answer](WORK.md#verify-a-signed-answer). If local sockets are unavailable, use the session below.
+
 ## A disposable start
 
-Run `./vault capabilities` to check local support without opening a profile. For temporary notes only, start `./vault agent --session` and enter each line below in that process.
+Run `./vault capabilities` to check local support. These two commands use synthetic notes and need no profile, key file or socket. On Windows, start `.\vault.exe agent --session` and enter the three JSON objects one per line. Press Ctrl+Z then Enter, restart and enter only the query.
 
-```json
-{"remember":"Friday review","topic":"samples"}
-{"recall":"Friday"}
+```sh
+printf '%s\n' \
+  '{"remember":"Atlas B12","topic":"atlas"}' \
+  '{"remember":"Atlas C14","topic":"atlas"}' \
+  '{"recall":"Atlas"}' | ./vault agent --session
+printf '%s\n' '{"recall":"Atlas"}' | ./vault agent --session
 ```
 
-The hit has `from:"session"`. Restart and the same query has no hits. Up to 16 entries live in process memory. Each expires 30 minutes after the last write. For MCP use `mcp --session` alone. No profile, key file or socket is needed. A new conversation reusing that process can still recall the notes. Start a fresh process for each isolation boundary.
+Check each JSON line for `"ok":true`. A zero exit code can still hide a request error. Both writes should return `"saved":true`. Reusing the topic replaces B12, so the first query should find only `Atlas C14` with `"from":"session"`. The second process should return `"hits":[]`. The [discovery file](../.well-known/agent-memory.json) includes the inputs and expected fields under `session_trial`.
+
+For MCP use `mcp --session` alone. Search by substring, such as `Atlas`. Up to 16 notes live in memory, each for 30 minutes after its last write. A new conversation in the same process can still read them. Start a fresh process for each user.
 
 To see two real hosts coordinate, run `python3 -B examples/portable.py ./vault` with Python 3.10+ and Node 24. It matches two replies in reverse order without sharing the inventory. Run `python3 -B examples/agreement.py ./vault` for two reviewers, an explicit vote and a withdrawal. Both use disposable profiles and loopback. See [Agent mail across hosts](WORK.md).
 
 ## Give a small model one local result
 
-Use synthetic data and fresh profile names for this prerelease. The host runs commands and keeps the keys. A text-only model can supply a search phrase through standard input without shell, file or network access.
+For approved storage across restarts, use synthetic data and an unused profile name in place of `sample`. The host runs commands and keeps the keys. A text-only model can supply a search phrase through standard input without shell, file or network access.
 
 ```sh
 printf '%s' 'Atlas launches Friday.' | ./vault remember --profile sample --topic atlas-launch --aka rollout
@@ -49,7 +60,7 @@ Reuse a `topic` for the same decision. The optional `aka` adds search terms. Exp
 
 ## Connect an MCP host
 
-Configure the verified executable as a stdio server with arguments `mcp --profile sample --notes`. This enables local `recall` and `remember`. Omit `--notes` for read-only access to an existing profile. Only one process can open a profile at a time.
+Configure the verified executable as a stdio server. Use `mcp --session` for temporary notes or `mcp --profile sample --notes` for persistent local `recall` and `remember`. Omit `--notes` for read-only access to an existing profile. Only one process can open a profile at a time.
 
 Check the actual schema in `tools/list`. A write-only host with `--allow remember` omits `topic`. Stop if you need a targeted update and this field is unavailable. Dropping the field could leave both decisions active.
 
