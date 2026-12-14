@@ -91,6 +91,11 @@ Configure the verified executable as a stdio server. Use `mcp --session` for tem
 
 An MCP 2026-07-28 host can send [discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover), `tools/list` or `tools/call` first. Send the protocol version and client capabilities in `params._meta` on every request. An SDK can handle that part. Hosts using the older `initialize` handshake can continue to use it. The server exposes tools over stdio only. Its input schemas use JSON Schema 2020-12.
 
+**Interrupted write?** Read the topic or check delivery status before trying again.
+An MCP cancellation can reach a full queue too late. An action can also commit
+without a reply. Send one write at a time. Closing stdin normally drains requests
+that the server has already read.
+
 ### Keep two clients open
 
 Run `vault capabilities` first. When `offline_named_notes.multiple_clients` is true on both clients, local notes clients in the same trusted OS account can keep a named profile open together. Older releases and dedicated mail or operator processes need exclusive access. Use one process per independent writer. All clients with read access to a profile can see the same notes.
