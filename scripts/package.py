@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -81,6 +82,20 @@ def source_bytes(name: str) -> bytes:
     return src.read_bytes()
 
 
+def start_page(tag: str, archives: list[dict]) -> bytes:
+    """An offline chooser for the six verified pairs, outside the ZIPs it checks."""
+    page = source_bytes("scripts/start.html.in").decode("utf-8").replace("\r\n", "\n")
+    if not re.fullmatch(r"v[0-9a-z.-]+", tag):
+        raise ValueError("invalid release version")
+    data = json.dumps(archives, sort_keys=True, separators=(",", ":"))
+    if "<" in data or "%%" in data or page.count('"%%ASSETS%%"') != 1:
+        raise ValueError("invalid installer page input")
+    page = page.replace("%%TAG%%", tag).replace('"%%ASSETS%%"', data)
+    script = page.split("<script>")[1].split("</script>")[0]
+    policy_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode("ascii")
+    return page.replace("%%SCRIPT_HASH%%", policy_hash).encode()
+
+
 def build(out: Path, target: str, tag: str) -> dict:
     os_name, arch = target.split("-")
     binary = "vault.exe" if os_name == "windows" else "vault"
@@ -135,13 +150,13 @@ def check_entries(archive: zipfile.ZipFile, names: list[str], executable: str) -
 def verify(out: Path, expected_commit: str | None = None, *, release: bool = False) -> dict:
     source_tag = version() if release else None
     if release:
-        files = {"manifest.json", "SHA256SUMS"}
+        files = {"manifest.json", "SHA256SUMS", "Start.html"}
         for target in PLATFORMS:
             files.add(f"memory-vault-{source_tag}-{target}.zip")
             files.add(f"memory-vault-notes-{source_tag}-{target}.mcpb")
         if {f.name for f in out.iterdir()} != files or any(
                 (out / f).is_symlink() or not (out / f).is_file() for f in files):
-            raise ValueError("expected exactly six ZIP and MCPB pairs, manifest.json and SHA256SUMS")
+            raise ValueError("expected exactly six ZIP and MCPB pairs, Start.html, manifest.json and SHA256SUMS")
         if expected_commit is None:
             expected_commit = command("git", "rev-parse", "HEAD")
     manifest = (out / "manifest.json").read_bytes()
@@ -197,6 +212,18 @@ def verify(out: Path, expected_commit: str | None = None, *, release: bool = Fal
                         raise ValueError("MCPB and ZIP notices differ")
     if release and seen != set(PLATFORMS):
         raise ValueError("release manifest must list all six platforms")
+    page = out / "Start.html"
+    if release or page.exists():
+        if seen != set(PLATFORMS):
+            raise ValueError("installer page requires all six platforms")
+        if page.is_symlink() or not page.is_file() or not 0 < page.stat().st_size <= 128 * 1024:
+            raise ValueError("invalid installer page")
+        content = page.read_bytes()
+        # Like the bundled guides, compare to source only at the release
+        # revision. The registry tool can recheck a prior release's hashes.
+        if release and content != start_page(tag, meta["archives"]):
+            raise ValueError("installer page differs from release source or archives")
+        sums.append(f"{digest(content)}  Start.html")
     if not seen or (out / "SHA256SUMS").read_text().splitlines() != sums:
         raise ValueError("invalid checksum manifest")
     print(f"Verified {len(seen)} ZIP + MCPB pair(s) for {tag} at {meta['commit']}")
@@ -237,6 +264,10 @@ def main() -> None:
     sums = [f"{digest(manifest)}  manifest.json"]
     for bundle in bundles:
         sums.extend(f"{part['sha256']}  {part['file']}" for part in (bundle, bundle["mcpb"]))
+    if args.release:
+        page = start_page(tag, bundles)
+        (out / "Start.html").write_bytes(page)
+        sums.append(f"{digest(page)}  Start.html")
     (out / "SHA256SUMS").write_bytes(("\n".join(sums) + "\n").encode())
     verify(out, commit, release=args.release)
 

@@ -65,6 +65,28 @@ Reuse a `topic` for the same decision. The optional `aka` adds search terms. Exp
 
 ## Connect an MCP host
 
+Search the official MCP Registry for `memory-vault-sync` and check the owner
+`io.github.qh-work`. A client may list the entry but lack support for the
+MCPB package. For a client that already accepts `mcpServers` JSON, verify a ZIP
+and use the executable on that same machine. Start with a temporary note.
+
+```json
+{
+  "mcpServers": {
+    "memoryVault": {
+      "command": "/absolute/path/to/vault",
+      "args": ["mcp", "--session"]
+    }
+  }
+}
+```
+
+Replace the path and merge the entry into a trusted project. Keep the other
+servers. Check that the only tools offered are `recall` and `remember`. If the
+release includes `Start.html`, you can verify that file first and open it
+locally to select the client and format. No path needs to leave your machine.
+Copied configurations can reveal your home directory. Keep them private.
+
 Configure the verified executable as a stdio server. Use `mcp --session` for temporary notes or `mcp --profile sample --notes` for persistent local `recall` and `remember`. Omit `--notes` for read-only access to an existing profile.
 
 An MCP 2026-07-28 host can send [discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover), `tools/list` or `tools/call` first. Send the protocol version and client capabilities in `params._meta` on every request. An SDK can handle that part. Hosts using the older `initialize` handshake can continue to use it. The server exposes tools over stdio only. Its input schemas use JSON Schema 2020-12.
