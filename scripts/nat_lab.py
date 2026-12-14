@@ -90,6 +90,23 @@ def edge(stack, number, layers):
     return agent, [home] + ([carrier] if carrier else [])
 
 
+def move_uplink(chain, old, subnet):
+    """Move only the outer gateway of this private lab to a new uplink subnet."""
+    ns = chain[-1]
+    before = translated(ns)
+    original = f"10.64.0.{old}"
+    target = f"10.{subnet}.0.{old}"
+    gateway = f"10.{subnet}.0.1"
+    address(HOST, "fabric", gateway + "/24")
+    run(ns, "ip", "address", "del", original + "/24", "dev", "outside")
+    address(ns, "outside", target + "/24")
+    run(ns, "ip", "route", "replace", "default", "via", gateway)
+    route, = json.loads(run(ns, "ip", "-json", "route", "get", GATEWAY))
+    must(route.get("prefsrc") == target and route.get("gateway") == gateway,
+         "new uplink route not in use")
+    return before
+
+
 def translated(ns):
     counters = run(ns, "iptables", "-t", "nat", "-n", "-v", "-x", "-L", "POSTROUTING")
     return sum(int(line.split()[0]) for line in counters.splitlines() if "MASQUERADE" in line)
@@ -158,7 +175,7 @@ def pair_by_relay(a, b, relay):
                 issuer.kill()
 
 
-def lab(binary, layers, parent_namespace):
+def lab(binary, layers, parent_namespace, roam):
     must(os.geteuid() == 0 and os.stat("/proc/self/ns/net").st_ino != parent_namespace,
          "refusing to run in the caller network")
     links = json.loads(run(HOST, "ip", "-json", "link", "show"))
@@ -184,19 +201,30 @@ def lab(binary, layers, parent_namespace):
             relay.call("lane", **{"from": sender.id, "to": receiver.id,
                                   "until": int(time.time()) + 172800, "items": 16, "bytes": 65536})
         pair_by_relay(a, b, relay)
+        if roam:
+            relay.close()
         a.open("--chat", "blue", mode="agent")
         text = "Synthetic NAT message"
         request = "gateway-outgoing"
-        must(a.raw({"send": text, "request": request})["state"] == "stored",
-             "named sender did not store offline mail")
+        initial = a.raw({"send": text, "request": request})["state"]
+        must(initial == ("queued" if roam else "stored"), "incorrect initial delivery state")
         must(not run(a.ns, "ss", "-H", "-lnt"), "chat sender unexpected listener")
+        a.close()
+        if roam:
+            relay.open("--admin", "--listen", relay_card["endpoints"][0])
+            must(relay.call("status")["relay_entries"] == 1,
+                 "relay not ready or mail unexpectedly stored during outage")
         a.open("--admin", "--network")
         first = a.call("send", request=request, to=b.id, text=text)
+        must(first["state"] == initial, "repeated submission lost the prior delivery state")
         must(a.call("retry", id=first["id"])["state"] == "stored", "offline storage failed")
         a.close()
         relay.open("--admin", "--listen", relay_card["endpoints"][0])
         # The short-lived sealed pairing reply has its own retained receipt.
         must(relay.call("status")["relay_entries"] == 2, "relay lost durable packet")
+        if roam:
+            # Offline recipients change source address before collecting mail.
+            before_b = move_uplink(g2, 12, 65)
         b.open("--chat", "green", mode="agent")
         preview = b.raw({"receive": True})["messages"]
         must(preview == [{"from": "green", "text": text}], "wrong scoped mailbox")
@@ -208,6 +236,8 @@ def lab(binary, layers, parent_namespace):
         answer = b.call("send", request="gateway-response", to=a.id, reply_to=mail[0]["id"],
                         text="Synthetic NAT response")
         must(b.call("retry", id=answer["id"])["state"] == "stored", "return storage failed")
+        if roam:
+            before_a = move_uplink(g1, 11, 66)
         a.open("--admin", "--network")
         must(a.call("sync")["received"] == 1, "reply did not arrive")
         must(a.call("receive")[0]["reply_to"] == first["id"], "reply correlation failed")
@@ -221,12 +251,16 @@ def lab(binary, layers, parent_namespace):
         must(all(count > 0 for side in nat_counts for count in side), "missing NAT counters")
         for ns in g1 + g2:
             must("DNAT" not in run(ns, "iptables", "-t", "nat", "-S"), "inbound forwarding enabled")
+        if roam:
+            must(nat_counts[0][-1] > before_a and nat_counts[1][-1] > before_b,
+                 "missing post-move traffic at the outer gateways")
         return {"scope": "isolated_linux_kernel_nat", "version": run([], binary, "version"),
                 "layers_per_endpoint": layers, "overlapping_private_subnets": True,
                 "agent_tcp_listeners": 0, "inbound_port_forwards": 0, "reachable_relays": 1,
                 "single_invitation": True, "scoped_chat": True,
                 "nat_rules_with_traffic": sum(len(side) for side in nat_counts),
-                "relay_restarts": 1, "outbound_only_agents": 2, "messages": 2,
+                "relay_restarts": 2 if roam else 1, "outbound_only_agents": 2, "messages": 2,
+                "initial_send_state": initial, "outer_uplink_subnet_changes": 2 if roam else 0,
                 "signed_receipts": 2, "duplicates": 0, "external_network_interfaces": 0}
 
 
@@ -234,11 +268,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--layers", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--roam", action="store_true",
+                        help="take the relay offline at submission, then change both uplink subnets")
     parser.add_argument("--isolated-from", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.isolated_from is None:
         subprocess.run(["unshare", "--user", "--map-root-user", "--net", "--", sys.executable,
                         __file__, args.binary.resolve(), "--layers", str(args.layers),
+                        *(["--roam"] if args.roam else []),
                         "--isolated-from", str(os.stat("/proc/self/ns/net").st_ino)], check=True)
     else:
-        print(json.dumps(lab(args.binary.resolve(), args.layers, args.isolated_from), indent=2))
+        print(json.dumps(lab(args.binary.resolve(), args.layers, args.isolated_from, args.roam), indent=2))
