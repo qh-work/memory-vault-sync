@@ -27,6 +27,7 @@
   },
   "documentation": {
     "agent": "../AI_START_HERE.md",
+    "skill": "../skills/memory-vault/SKILL.md",
     "english": "../docs/QUICKSTART.md",
     "small_model_trial": "../examples/small-model/README.md",
     "operator": "../docs/OPERATIONS.md",

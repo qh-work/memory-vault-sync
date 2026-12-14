@@ -99,6 +99,11 @@ class Packages(unittest.TestCase):
                              package.version())
             for relative in discovery["documentation"].values():
                 self.assertIn(root + posixpath.normpath(".well-known/" + relative), archive.namelist())
+            self.assertEqual(discovery["documentation"]["skill"], "../skills/memory-vault/SKILL.md")
+            skill = archive.read(root + "skills/memory-vault/SKILL.md").decode("utf-8")
+            self.assertTrue(skill.startswith("---\nname: memory-vault\n"))
+            for tool in discovery["agent"]["default_tools"] + discovery["agent"]["optional_tools"]:
+                self.assertIn(f"`{tool}`", skill)
             for name in ("examples/relay.py", "docs/evidence/route-trials.json", "CONTRIBUTING.md"):
                 self.assertIn(root + name, archive.namelist())
 

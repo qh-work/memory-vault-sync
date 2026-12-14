@@ -6,6 +6,8 @@
 
 **Local encrypted notes and optional peer mail, in one native binary.** Use a compatible MCPB client or start `vault mcp --profile mini --notes`. A text-only model can work with a single excerpt chosen by its host.
 
+**Can a new agent pick up a task without reviving a cancelled plan?** Try the [local handoff](docs/QUICKSTART.md) or review the [Memory Vault skill](skills/memory-vault/SKILL.md) for an existing MCP host. Use synthetic or low-risk data in this alpha. [Limits of the encryption](SECURITY.md#post-quantum-readiness).
+
 ## 先试一次
 
 在[发布页](https://github.com/qh-work/memory-vault-sync/releases/tag/v1.0.0-alpha.2)按系统和 CPU 选择一个文件，按[下载说明](docs/OPERATIONS.md#下载)核对 SHA-256。运行时无需安装 Go、Python、Node 或模型。
@@ -16,6 +18,7 @@
 | 支持标准输入输出的 MCP 客户端 | 解压 ZIP，配置可执行文件和参数 `mcp --profile mini --notes` |
 | 只能转发文本 | 宿主用下面的单次命令读写，操作与参数由宿主固定 |
 | 自建工具网关 | 启动 `vault agent --profile mini --notes`，一行 JSON 对应一次请求 |
+| 已配置 MCP 的智能体 | 可选用 [Agent Skill](skills/memory-vault/SKILL.md) 识别需要复核的记忆、更新同一决定及区分暂存和签收。技能只提供操作说明 |
 | 宿主已使用 Docker | 按 [Docker setup](https://github.com/qh-work/memory-vault-sync/blob/main/docs/CONTAINER.md) 从源码构建本地 MCP 服务。每个信任范围使用独立数据卷 |
 
 在解压目录试下面两行。请选未使用过的配置名，避免覆盖已有的同主题笔记。Windows 使用 `.\vault.exe`，示例采用 POSIX shell。第一次写入自动创建本地配置。

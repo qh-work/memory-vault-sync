@@ -40,6 +40,19 @@ Configure the verified executable as a stdio server with arguments `mcp --profil
 
 Alternatively, if your host accepts unsigned native bundles, verify and open the matching `.mcpb` from the release. Select the correct CPU yourself. This bundle uses its own `mcpb-notes` profile and exposes only those two local tools. Keep invitations and keys out of prompts.
 
+## Optional Agent Skill
+
+If your host already has Memory Vault tools, the [skill](../skills/memory-vault/SKILL.md) explains how to handle a correction, a missing result or a delivery receipt. It is a single Markdown file. The host still controls tool access. The v1.0.0-alpha.2 download predates the skill.
+
+Review the file before installing it. With a GitHub CLI version that offers [gh skill](https://cli.github.com/manual/gh_skill_install), run these commands in your consuming project. Replace `main` with a reviewed commit SHA to pin the instructions.
+
+```sh
+gh skill preview qh-work/memory-vault-sync memory-vault@main
+gh skill install qh-work/memory-vault-sync memory-vault@main --agent codex
+```
+
+Try the sample profile above with `mcp --profile sample --brief`. Ask the agent “Search for rollout. When is Atlas scheduled?” The result should need review. A note or receipt alone cannot authorize a follow-up action.
+
 ## Exchange text on one machine
 
 Open two private terminals in the extracted folder. Start the invitation in A.
