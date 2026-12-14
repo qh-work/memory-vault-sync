@@ -16,6 +16,7 @@
 | 支持标准输入输出的 MCP 客户端 | 解压 ZIP，配置可执行文件和参数 `mcp --profile mini --notes` |
 | 只能转发文本 | 宿主用下面的单次命令读写，操作与参数由宿主固定 |
 | 自建工具网关 | 启动 `vault agent --profile mini --notes`，一行 JSON 对应一次请求 |
+| 宿主已使用 Docker | 按 [Docker setup](https://github.com/qh-work/memory-vault-sync/blob/main/docs/CONTAINER.md) 从源码构建本地 MCP 服务。每个信任范围使用独立数据卷 |
 
 在解压目录试下面两行。请选未使用过的配置名，避免覆盖已有的同主题笔记。Windows 使用 `.\vault.exe`，示例采用 POSIX shell。第一次写入自动创建本地配置。
 
