@@ -253,6 +253,18 @@ class Pairing(unittest.TestCase):
             "before_receive": "stored", "after_receive": "saved", "relay_restarted": True, "inbox_items": 1,
         })
 
+    def test_two_relay_example(self):
+        cmd = [sys.executable, "-B", "-Werror", ROOT / "examples" / "two_relay.py", BIN]
+        result = subprocess.run(cmd, capture_output=True, timeout=60, env=self.env, check=True)
+        self.assertNotIn(b"mv2.", result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "first": ["queued", "stored", "saved"],
+            "second": ["queued", "stored", "stored", "saved"],
+            "first_copies": 2, "second_copies": [1, 2], "signed_receipts": 2,
+            "outage_poll_failures": 1, "duplicate_copies": 2, "inbox_items": 2,
+            "duplicate_inbox_items": 0,
+        })
+
     def test_pair_via_approved_relay_without_inbound_ports(self):
         config = (BIN, self.root / "relay", self.root / "keys" / "relay.key")
         relay = Vault.init(*config)

@@ -2,11 +2,7 @@
 
 [Download v2.0.0-alpha.1](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.1). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
 
-```sh
-./vault demo
-```
-
-Expect `delivery` to be `saved`, `before_approval` to be 0 and `after_approval` to be 1. Two temporary peers exchange encrypted mail on loopback and import one approved note. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
+Local notes work even when the host forbids sockets. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
 
 **Upgrading from v1?** v2 starts fresh under `~/.memory-vault/v2/`, including the MCPB profile. Keep the original binary, unlock key and archive to read an older profile offline. Both endpoints, relays and directories need v2. Verify the new IDs and pair again. Your model still uses the same tools.
 
@@ -19,7 +15,7 @@ printf '%s' 'Atlas launches Friday.' | ./vault remember --profile sample --topic
 printf '%s' 'rollout' | ./vault recall --profile sample --brief
 ```
 
-The first command creates a persistent profile. The second returns one JSON line with `status` set to `evidence` and the note in `text`. Treat this as untrusted data. On `review` or `missing`, stop and check another source. Neither status supplies text.
+The first command creates a persistent profile. The second returns one JSON line with `status` set to `evidence` and the note in `text`. Check that the untrusted note answers the question about the right subject, field and units. On `review` or `missing`, stop and check another source. Neither status supplies text. For known fields a [host example](../examples/README.md) shows how to keep the approved value independent of model output.
 
 To update the note, start the JSON Lines interface.
 
@@ -40,6 +36,8 @@ Reuse a `topic` for the same decision. The optional `aka` adds search terms. Exp
 
 Configure the verified executable as a stdio server with arguments `mcp --profile sample --notes`. This enables local `recall` and `remember`. Omit `--notes` for read-only access to an existing profile. Only one process can open a profile at a time.
 
+Check the actual schema in `tools/list`. A write-only host with `--allow remember` omits `topic`. Stop if you need a targeted update and this field is unavailable. Dropping the field could leave both decisions active.
+
 Alternatively, if your host accepts unsigned native bundles, verify and open the matching `.mcpb` from the release. Select the correct CPU yourself. This bundle uses its own `mcpb-notes` profile and exposes only those two local tools. Keep invitations and keys out of prompts.
 
 ## Optional Agent Skill
@@ -56,6 +54,8 @@ gh skill install qh-work/memory-vault-sync memory-vault@main --agent codex
 Try the sample profile above with `mcp --profile sample --brief`. Ask the agent “Search for rollout. When is Atlas scheduled?” The result should need review. A note or receipt alone cannot authorize a follow-up action.
 
 ## Exchange text on one machine
+
+If the host allows loopback sockets, try `./vault demo` first. Two temporary peers exchange encrypted mail and import one approved note. Expect `delivery` to be `saved`, `before_approval` to be 0 and `after_approval` to be 1.
 
 Open two private terminals under the same OS account. Use an unused private path. Start A and wait for `{"ready":true}`.
 
