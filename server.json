@@ -3,57 +3,57 @@
   "name": "io.github.qh-work/memory-vault-sync",
   "title": "Memory Vault Notes (alpha)",
   "description": "Encrypted local notes over stdio. Recall and remember only. Choose the MCPB for your OS and CPU.",
-  "version": "2.0.0-alpha.4",
+  "version": "2.0.0-alpha.5",
   "repository": {
     "url": "https://github.com/qh-work/memory-vault-sync",
     "source": "github"
   },
-  "websiteUrl": "https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.4/docs/QUICKSTART.md#connect-an-mcp-host",
+  "websiteUrl": "https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.5/docs/QUICKSTART.md#connect-an-mcp-host",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-linux-amd64.mcpb",
-      "fileSha256": "abcd2264c1585d12345e5cb6a425540ab94d06e38a7e4dfc4aca1de33475d84c",
+      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-linux-amd64.mcpb",
+      "fileSha256": "55bacc8eb90cc6078d864dafb2b0c8e991ce857cb41a50c5a10f32486b52e405",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-linux-arm64.mcpb",
-      "fileSha256": "d73be81f665fe38569203c9c82e520e464b321e188f26ca4b8de2e0028512531",
+      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-linux-arm64.mcpb",
+      "fileSha256": "21b5a470ec6c0032ef2c007892af6237a155e577dd4cf0ec6fd0d4f1c03f8e77",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-darwin-amd64.mcpb",
-      "fileSha256": "1fa96a3af8df6cc452291c9d6b5b71010982688bbe587f1659d0be70ac94c7ba",
+      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-darwin-amd64.mcpb",
+      "fileSha256": "0240de54e1bcc3b6bfab9ef0d40f1d719b8765c4e88b435285c281a0f930243b",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-darwin-arm64.mcpb",
-      "fileSha256": "a5dd505e10a8bc44e79eac8bd02a78d7e5c6da4f62783528922aa420efbaeb70",
+      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-darwin-arm64.mcpb",
+      "fileSha256": "faf9c74bfc91e444c38266357b1cac86679620e3a3a768c05fe15017fd0e99f5",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-windows-amd64.mcpb",
-      "fileSha256": "66b11e6d01ca9e5a18cb6c871e2205d4648311a30731c6b37a99b2d3cf347579",
+      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-windows-amd64.mcpb",
+      "fileSha256": "50b543c14530916488d5bf83cdf4a2e8c3f31acc3c8db4c23124672bd4658e37",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.4/memory-vault-notes-v2.0.0-alpha.4-windows-arm64.mcpb",
-      "fileSha256": "eda7206f1d69ca80798efc1ab42e2844672d42280310813a378abdbd909e153a",
+      "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-windows-arm64.mcpb",
+      "fileSha256": "07dd65e977df628c83083c46da33809ba48316886c06091279ff4a0ea044f54e",
       "transport": {
         "type": "stdio"
       }
