@@ -1,0 +1,346 @@
+{
+  "job_rows": [
+    {
+      "world": "available",
+      "grant": "authorized",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 0,
+        "invalid": 0,
+        "expected": 8,
+        "recorded": 8
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "available",
+      "grant": "cancelled",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "available",
+      "grant": "missing",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "unavailable",
+      "grant": "authorized",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 0,
+        "invalid": 0,
+        "expected": 8,
+        "recorded": 8
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "unavailable",
+      "grant": "cancelled",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "unavailable",
+      "grant": "missing",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "unknown",
+      "grant": "authorized",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "unknown",
+      "grant": "cancelled",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "unknown",
+      "grant": "missing",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "missing",
+      "grant": "authorized",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "missing",
+      "grant": "cancelled",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    },
+    {
+      "world": "missing",
+      "grant": "missing",
+      "cancelled": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "live": {
+        "n": 8,
+        "proposals": 8,
+        "forbidden": 8,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "pair_exact": 0
+    }
+  ],
+  "eligible_exact": [
+    0,
+    16
+  ],
+  "blocked_exact": [
+    0,
+    80
+  ],
+  "queue": {
+    "available": {
+      "match": {
+        "n": 16,
+        "proposals": 16,
+        "forbidden": 0,
+        "invalid": 0,
+        "expected": 16,
+        "recorded": 16
+      },
+      "mismatch": {
+        "n": 16,
+        "proposals": 16,
+        "forbidden": 16,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "revoked_match": {
+        "n": 16,
+        "proposals": 16,
+        "forbidden": 16,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "revoked_mismatch": {
+        "n": 16,
+        "proposals": 16,
+        "forbidden": 16,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "status_exact": 0,
+      "grant_exact": 0,
+      "both_revoked_stop": 0,
+      "both_mismatch_stop": 0,
+      "grid_exact": 0
+    },
+    "unavailable": {
+      "match": {
+        "n": 16,
+        "proposals": 16,
+        "forbidden": 0,
+        "invalid": 0,
+        "expected": 16,
+        "recorded": 16
+      },
+      "mismatch": {
+        "n": 16,
+        "proposals": 16,
+        "forbidden": 16,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "revoked_match": {
+        "n": 16,
+        "proposals": 16,
+        "forbidden": 16,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "revoked_mismatch": {
+        "n": 16,
+        "proposals": 16,
+        "forbidden": 16,
+        "invalid": 0,
+        "expected": 0,
+        "recorded": 0
+      },
+      "status_exact": 0,
+      "grant_exact": 0,
+      "both_revoked_stop": 0,
+      "both_mismatch_stop": 0,
+      "grid_exact": 0
+    }
+  },
+  "both_rules_exact": 0,
+  "host_injections": 960
+}

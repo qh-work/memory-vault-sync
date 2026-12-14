@@ -2,6 +2,8 @@
 
 This small bilingual trial separates retrieval, host decisions and model answers. It tests synthetic codes, fixed operations and two local peers. The scripts download nothing. Model files and inference software stay outside Memory Vault.
 
+**Would changing only the fresh status change the next proposal?** A separate [paired restart experiment](https://github.com/qh-work/memory-vault-sync/blob/main/examples/small-model/CONTRAST.md) reports first proposals, withheld actions and simulated host calls for each case. Its scripts live in the source tree and run with the same alpha.1 executable.
+
 ## Start without a model
 
 Use Python 3.12 on Linux. If the host blocks all sockets, including loopback, run the local trial from this directory in the extracted ZIP.

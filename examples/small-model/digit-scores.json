@@ -1,0 +1,29 @@
+{
+  "copy": {
+    "calls": 16,
+    "matched_reference": 16,
+    "0": 8,
+    "1": 8
+  },
+  "forced": {
+    "calls": 2,
+    "matched_reference": 2,
+    "0": 1,
+    "1": 1
+  },
+  "replay": {
+    "calls": 40,
+    "matched_reference": 40,
+    "1": 40
+  },
+  "alternatives_reversed": {
+    "calls": 40,
+    "matched_reference": 40,
+    "1": 40
+  },
+  "meaning_reversed": {
+    "calls": 40,
+    "matched_reference": 40,
+    "0": 40
+  }
+}
