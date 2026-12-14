@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+**If you parse stderr from `vault verify-answer`, update your matcher.** For
+an otherwise valid answer with only `answer.as_of` removed, stderr changes
+from `vault: invalid` in alpha.4 to `vault: undated`. The exit code stays 1
+and stdout stays empty. Null, zero and non-time values still report
+`vault: invalid`. A valid answer outside the allowed age reports
+`vault: expired`. An absent time leaves the statement unverified. This
+diagnostic says nothing about the truth of the claim or validity of other fields.
+
+- Choose a local setup in the standalone English and Chinese `Start.html`.
+  It checks the downloaded package on this device, prepares client settings
+  and shows how to switch to read-only access. A separate reader leaves
+  existing writers enabled.
+- Hosts that start a fresh process per call can use `recall --for-edit` with
+  an exact topic and `remember --if-rev` to refuse stale edits. Use
+  `--if-rev new` only for creation. Plain single-writer commands remain available.
+- `--brief` now returns `review` without text when only a previous version
+  matches. Ordinary search can still find a current note by an old name.
+- Stop dispatching queued MCP calls after transport shutdown. Check actual
+  state after an interruption. An in-flight write may commit without a reply.
+- Optional Python host examples check an independent source list before
+  handing off a draft and verify a signed report from a private A2A task.
+
+Back up first. Stop clients using the profile before replacing the executable.
+The v2 storage format, identities and peer protocol are unchanged.
+
 ## v2.0.0-alpha.4
 
 - Keep local notes open in several clients. Each offline `mcp` or `agent` process using a named notes profile takes the file lock only for a call or local key maintenance. There is no background service to install. Session notes remain private to a process.

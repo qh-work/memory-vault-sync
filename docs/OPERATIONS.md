@@ -4,6 +4,12 @@
 
 ## 升级到 v2
 
+### 从 v2.0.0-alpha.4 过渡
+
+停用相关进程，备份资料库并分开保护密钥。替换程序后，v2 身份和配对仍可用。检查 `vault capabilities` 再启用单次条件更正。原有不带版本号的单次写入仍可覆盖新进度。仅命中旧版本的简短查询现在返回 `review`。
+
+**若程序按标准错误文本分支，请先更新匹配规则。** 从有效答复中只删去 `answer.as_of` 后，`vault verify-answer` 的提示从 `vault: invalid` 变为 `vault: undated`。退出码仍是 1，标准输出仍为空。空值、零或类型错误仍为 `vault: invalid`。超出时效的有效原件为 `vault: expired`。缺少时间无法验证声明，也不能据此推断其余字段有效。
+
 ### 从 v2.0.0-alpha.3 过渡
 
 停止所有使用同一库的客户端，备份并单独保护密钥，替换程序后再启动。无需重新配对。点对点通信协议和存储格式不变。重新获取工具列表。协商到 MCP 2026-07-28 的客户端修改已有持久主题时要给出 `if_rev`。见[多客户端交接](#多客户端交接)。
@@ -164,6 +170,25 @@ MCP 使用 JSON-RPC 2.0 标准输入输出。`recall` 只需 `query`，`remember
 1. 更正已有主题前先查完整记录，刚保存成功也可以。若 `remember` 提供 `if_rev`，创建时省略，更正时把同一主题最新的 `rev` 复制到 `if_rev`。宿主可替小模型保管这个值，必须与该模型做决定时看到的版本一致。不要从笔记正文提取。截断预览或简短查询的 `review` 不能用于更新，请宿主复核全文。
 2. 若期间另一进程更正了主题，旧写入返回 `conflict`。重读并重新判断。不要自动重试，也不要丢掉主题另存一条。若已遗忘该主题，应请宿主决定是否重新建立。
 3. `busy` 表示暂时占用。检查独占进程。旧版可能只报 `internal`。`file_missing` 时核对原主目录和库名，不要为消除报错给只读端开写权限。丢失解锁文件、替换库或从备份恢复后，旧客户端拒绝继续工作。请核对资料库并重启客户端。停止全部客户端后再备份、升级或恢复。不能靠此机制检测同一文件的整盘原地回滚。
+
+### DeepSeek Harness
+
+适用于已安装官方 MCP 客户端插件的 DSH 0.3.0-rc.1。[官方说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.1/docs/user/guide/mcp-memory.zh.md)列出 DSH 的启动和配置方式。试用时使用独立配置，核对 `id` 和 `serverName` 未被占用。把下面内容保存为本机 `trial.cordis.yml`，替换成已核验程序的绝对路径。启动原试用配置时加 `--patch ./trial.cordis.yml`，一次只加载一份。下次启动去掉该参数即可停用。
+
+```yaml
+- insert:
+    - id: memory-vault
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: memoryVault
+        transport: stdio
+        command: "/absolute/path/to/vault"
+        args: ["mcp","--session"]
+```
+
+核对工具列表中的 `mcp__memoryVault__recall` 和 `mcp__memoryVault__remember`。用虚构资料试写一次，重启进程后再查应为空。要接力保存，先取得许可，改用 `args: ["mcp","--profile","atlasdemo","--notes"]`，将 `atlasdemo` 换成未使用的库名。实际工具提供 `if_rev` 时，要保留那次读取的版本号。发生 `MCP_TOOL_ERROR` 时，检查工具返回的 `error`。收到 `conflict` 就重读再判断。
+
+只查询已有库时移除 `--notes`，重启后该服务只应列出 `mcp__memoryVault__recall`。若报 `vault: file_missing`，核对运行用户和本机库名。插件未激活时 DSH 也可能完成启动，不能只看进程状态。服务仍能查询整个已授权的库。
 
 ### MCP 接入
 

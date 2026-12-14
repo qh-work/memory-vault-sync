@@ -59,6 +59,7 @@ printf '%s\n' '{"recall":"Atlas"}' | ./vault agent --session
 | 只接收一位联系人的消息 | `./vault agent --profile mini --inbox blue`，需预先配对。宿主会联网签收，模型不能发信或查笔记 |
 | 支持 MCPB 的客户端 | 打开对应的 `.mcpb`，核对只启用 `recall` 和 `remember`。同一系统用户复用本地配置 `mcpb-notes` |
 | 支持标准输入输出的 MCP 客户端 | 解压 ZIP，给出程序的绝对路径。可用 [Codex 和 VS Code 配置](docs/QUICKSTART.md#codex-and-vs-code)先试临时记忆 |
+| 使用 DeepSeek Harness 或 MCPorter | [DSH 的临时补丁](docs/OPERATIONS.md#deepseek-harness)可随启动加载。[MCPorter](docs/QUICKSTART.md#mcporter-and-deepseek-harness) 每次调用默认重启进程，跨命令接力请使用获准的持久库 |
 | 只能转发文本 | 宿主把正文通过标准输入转交。多个助手各用一次命令时，可[按读到的版本更正](docs/OPERATIONS.md#单次命令如何安全更正) |
 | 自建工具网关 | 启动 `./vault agent --profile mini --notes`，一行 JSON 对应一次请求 |
 | 已配置 MCP 的智能体 | 可选用 [Agent Skill](skills/memory-vault/SKILL.md) 识别需要复核的记忆、更新同一决定及区分暂存和签收。技能只提供操作说明 |

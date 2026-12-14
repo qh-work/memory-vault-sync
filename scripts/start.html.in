@@ -637,7 +637,7 @@
         <a id="original" href="https://github.com/qh-work/memory-vault-sync/tree/%%TAG%%"></a>
         <a
           id="guide"
-          href="https://github.com/qh-work/memory-vault-sync/blob/%%TAG%%/docs/QUICKSTART.md#codex-and-vs-code"
+          href="https://github.com/qh-work/memory-vault-sync/blob/%%TAG%%/docs/QUICKSTART.md#connect-an-mcp-host"
         ></a>
         <a id="work" href="https://github.com/qh-work/memory-vault-sync/blob/%%TAG%%/docs/WORK.md"></a>
         <a id="pilot" href="https://github.com/qh-work/memory-vault-sync/issues/20"></a>
@@ -725,6 +725,7 @@
           ['terminal', t('终端 · 原生程序', 'Terminal · native CLI')],
           ['codex', 'Codex CLI'],
           ['copilot', 'Copilot CLI / VS Code'],
+          ['dsh', 'DeepSeek Harness · DSH'],
           ['vscode', t('VS Code · 旧版 Local', 'VS Code · older Local')],
           ['mcp', t('通用 MCP · mcpServers', 'MCP · mcpServers')],
           ['mcpb', t('MCPB · 本机笔记扩展', 'MCPB · local notes bundle')],
@@ -780,7 +781,7 @@
         else if (pending) put('copy', '核对中…', 'Checking…')
         else put('copy', '复制示例', 'Copy example')
       }
-      // Only insert a simple absolute executable path into JSON. Never put
+      // Only insert a simple absolute executable path as a JSON string. Never put
       // user-supplied text into shell commands, HTML, a link or a report.
       function pathForJSON(path, win) {
         if (!path || path.length > 700) return ''
@@ -843,18 +844,18 @@
           : ['mcp', '--profile', read ? readProfile : 'atlasdemo', ...(read ? [] : ['--notes'])]
         let config, story
         const cmdline = client === 'terminal'
-        const jsonClient = ['mcp', 'vscode', 'copilot'].includes(client)
+        const configFile = ['mcp', 'vscode', 'copilot', 'dsh'].includes(client)
         const input = $('local-path')
-        $('path-wrap').hidden = !jsonClient
-        if (!jsonClient) input.value = ''
+        $('path-wrap').hidden = !configFile
+        if (!configFile) input.value = ''
         put(
           'path-label',
-          '可选 · 把本机程序的完整路径填入 JSON',
-          'Optional · put the local executable path in JSON',
+          '可选 · 把本机程序的完整路径填入配置',
+          'Optional · use the local executable path in the configuration',
         )
         input.placeholder = abs
-        const path = jsonClient ? pathForJSON(input.value, win) : ''
-        const invalid = jsonClient && !!input.value && !path
+        const path = configFile ? pathForJSON(input.value, win) : ''
+        const invalid = configFile && !!input.value && !path
         input.setAttribute('aria-invalid', String(invalid))
         if (invalid)
           put(
@@ -940,14 +941,26 @@
             const spec = { type: 'stdio', command: path || abs, args }
             if (client === 'copilot') spec.tools = read ? ['recall'] : ['recall', 'remember']
             if (client === 'mcp') delete spec.type
-            config =
-              client === 'codex'
-                ? 'codex mcp add memory-vault -- "' + abs + '" ' + args.join(' ')
-                : JSON.stringify(
-                    { [client === 'vscode' ? 'servers' : 'mcpServers']: { memoryVault: spec } },
-                    null,
-                    2,
-                  )
+            if (client === 'dsh') {
+              config = [
+                '- insert:',
+                '    - id: memory-vault',
+                "      name: '@deepseek-ai/dsh-mcp-client'",
+                '      config:',
+                '        serverName: memoryVault',
+                '        transport: stdio',
+                '        command: ' + JSON.stringify(spec.command),
+                '        args: ' + JSON.stringify(args),
+              ].join('\n')
+            } else if (client === 'codex') {
+              config = 'codex mcp add memory-vault -- "' + abs + '" ' + args.join(' ')
+            } else {
+              config = JSON.stringify(
+                { [client === 'vscode' ? 'servers' : 'mcpServers']: { memoryVault: spec } },
+                null,
+                2,
+              )
+            }
             story = path
               ? t('请核对路径和工具权限。', 'Check the path and permissions. ')
               : t(
@@ -964,6 +977,11 @@
                 '合入 Copilot 的 mcp-config.json，默认在 ~/.copilot 目录。请保留原有服务。',
                 'Merge into Copilot’s mcp-config.json under COPILOT_HOME (default ~/.copilot). Keep existing services.',
               )
+            if (client === 'dsh')
+              story += t(
+                '适用于已启用 MCP 插件的 DSH 0.3.0-rc.1。确认名称空闲。保存为 trial.cordis.yml，启动时加 --patch ./trial.cordis.yml。核对工具名以 mcp__memoryVault__ 开头。',
+                'For DSH 0.3.0-rc.1 with the MCP plugin. Check for naming conflicts. Save as trial.cordis.yml and add --patch ./trial.cordis.yml at launch. Look for tools beginning with mcp__memoryVault__.',
+              )
             if (client === 'vscode')
               story += t(
                 '在旧版 Local 模式用 MCP: Open User Configuration 打开 mcp.json，合入 servers。保留其他服务。',
@@ -971,8 +989,13 @@
               )
             if (client === 'mcp')
               story += t(
-                '只适用于 mcpServers 格式。把条目合入已有配置，保留其他服务。',
-                'For mcpServers clients only. Merge the entry and keep existing services.',
+                '合入 mcpServers，保留其他服务。以下试用需要同一进程。每次调用都重启的宿主请看客户端指南。',
+                'Merge into mcpServers and keep other services. This trial needs one running process. See the client guide if your host restarts on every call.',
+              )
+            if (read && client === 'dsh')
+              story += t(
+                '移除原来的试用补丁，单独加载这一份，只应出现 mcp__memoryVault__recall。',
+                ' Remove your previous trial patch. Load this one by itself and check for mcp__memoryVault__recall alone.',
               )
             if (read)
               story += t(
@@ -1000,8 +1023,8 @@
             )
           } else if (read) {
             outcome = t(
-              '已有试用库应只查到 C14。其他库按实际内容返回。MCP 只应显示 recall。未命中或需复核时不要猜。',
-              'The corrected trial profile should return only C14. Other profiles depend on their contents. MCP should list only recall. Stop on missing or ambiguous data.',
+              '已有试用库应只查到 C14。其他库按实际内容返回。MCP 只应显示 recall。file_missing 时先核对运行用户和库名，别加写权限。未命中或需复核时不要猜。',
+              'Expect only C14 from the corrected trial profile. Other profiles vary. MCP should list only recall. On file_missing, check the user and profile name. Keep write access off. Stop on missing or ambiguous data.',
             )
             if (readProfile === 'mcpb-notes') {
               put(
