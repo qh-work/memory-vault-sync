@@ -88,7 +88,10 @@ type mcpJob struct {
 
 func (job mcpJob) run(transport context.Context, session *mcpSession, out io.Writer) error {
 	defer job.cancel()
-	if job.ctx.Err() != nil {
+	// Transport shutdown can wake the active job before cancellation
+	// reaches every queued child context. Check the parent independently.
+	stopped := func() bool { return transport.Err() != nil || job.ctx.Err() != nil }
+	if stopped() {
 		return nil
 	}
 	// A legacy client only observes a revision when the response makes it
@@ -104,7 +107,7 @@ func (job mcpJob) run(transport context.Context, session *mcpSession, out io.Wri
 		}()
 	}
 	reply := session.call(job.ctx, job.line)
-	if reply == nil || job.ctx.Err() != nil {
+	if reply == nil || stopped() {
 		return nil
 	}
 	raw, err := replyLine(reply)
@@ -113,7 +116,7 @@ func (job mcpJob) run(transport context.Context, session *mcpSession, out io.Wri
 	}
 	disarm := interruptMCP(transport, out)
 	defer disarm()
-	if job.ctx.Err() != nil {
+	if stopped() {
 		return nil
 	}
 	// Once Write starts the response is committed to the transport.

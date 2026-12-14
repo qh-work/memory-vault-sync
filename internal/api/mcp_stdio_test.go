@@ -181,6 +181,38 @@ func TestMCPStdioDrainBeforeFramingError(t *testing.T) {
 	}
 }
 
+// Model the interval after transport shutdown and before cancellation has
+// propagated to a particular job. Do not rely on goroutine scheduling.
+func TestMCPStdioTransportStopsQueuedJob(t *testing.T) {
+	for _, phase := range []string{"queued", "in_flight"} {
+		t.Run(phase, func(t *testing.T) {
+			transport, stop := context.WithCancel(t.Context())
+			defer stop()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			calls, want := 0, 1
+			if phase == "queued" {
+				stop()
+				want = 0
+			}
+			s := Server{Notes: &NoteHost{Acquire: func(context.Context) (*v.Vault, func() error, error) {
+				calls++
+				stop()
+				return nil, nil, p.ErrBusy
+			}}}
+			job := mcpJob{
+				mcpPending: mcpPending{ctx: ctx, cancel: cancel},
+				line:       []byte(fmt.Sprintf(mcpRead, "1")),
+			}
+			var out bytes.Buffer
+			err := job.run(transport, &mcpSession{server: &s}, &out)
+			if err != nil || calls != want || out.Len() != 0 || ctx.Err() == nil {
+				t.Fatalf("shutdown: %v, %d calls, %d output bytes", err, calls, out.Len())
+			}
+		})
+	}
+}
+
 func TestMCPStdioDeadlineWithFullQueue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, stop := context.WithTimeout(t.Context(), time.Second)
