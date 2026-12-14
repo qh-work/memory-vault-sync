@@ -137,6 +137,14 @@ or establishes whether it is true. The signature covers `as_of`. Deleting it
 changes what was signed. Keep the original private and request a fresh answer
 if a decision depends on it. Never guess a time or act on the failed input.
 
+### Hand a report to another private A2A host
+
+When the next host acts for the same recipient, it can recheck **one approved
+answer** using its own prior expectations. See the [A2A 1.0 Task example](../examples/README.md#recheck-one-report-from-a-private-a2a-task).
+The report's signature cannot authenticate the surrounding task, the history
+of edits, the HTTP peer or the operator's authority. Keep those checks in your
+host. Do not attach keys, private profiles, the original question or the inbox.
+
 ## Interoperate
 
 The optional `work` object travels **inside** encrypted content under `memory-vault/2`. The [schema](../schemas/work-v1.schema.json) describes plaintext structure. A host can also use the same fields in a private in-process adapter. A different transport would have to supply its own identity, privacy, delivery and replay guarantees. Schema validation alone cannot provide these.
