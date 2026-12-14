@@ -3,6 +3,7 @@ package protocol
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/hpke"
 	"crypto/mldsa"
 	"crypto/sha256"
 	"slices"
@@ -161,6 +162,60 @@ func TestWindowSelectionAndKeyRetirement(t *testing.T) {
 	}
 	if _, err := restarted.Card(nil, 2, time.Unix(boundary, 0)); err != ErrExpired {
 		t.Fatal("clock rollback recreated forgotten keys", err)
+	}
+}
+
+// Retain both receive keys under the same signing identity in the same
+// time window. A different recipient ID, missing key or expired packet
+// must not explain a rejection.
+func TestFreshScheduleSeparatesCiphertextsWithinWindow(t *testing.T) {
+	now := time.Unix(3000*keyPeriod+60, 0)
+	sender := newID(t)
+	signing := sha256.Sum256([]byte("one synthetic identity, two independent receive schedules"))
+	var keys [2]hpke.PrivateKey
+	var packets [2]Packet
+	for i := range keys {
+		receiver, err := NewIdentity(signing[:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		card, err := receiver.Card(nil, int64(i+1), now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys[i], err = receiver.receiveKey(now.Unix(), now.Unix())
+		if err != nil {
+			t.Fatal(err)
+		}
+		packets[i], err = sender.Seal(card, Content{Text: "synthetic handoff"}, MaxTTL, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if packets[0].To != packets[1].To || bytes.Equal(keys[0].PublicKey().Bytes(), keys[1].PublicKey().Bytes()) {
+		t.Fatal("expected one recipient and distinct receive keys")
+	}
+
+	// Check the same unmodified ciphertext and associated context with both
+	// keys directly. A successful inbox receipt would not prove decryption.
+	for i, packet := range packets {
+		if err := packet.Verify(now.Unix()); err != nil {
+			t.Fatal(err)
+		}
+		info, err := signedBytes("hpke", packet.Header)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for j, key := range keys {
+			plain, err := hpke.Open(key, hpke.HKDFSHA256(), hpke.AES256GCM(), info, packet.Cipher)
+			if i == j {
+				if err != nil || !bytes.Contains(plain, []byte("synthetic handoff")) {
+					t.Fatalf("matching key %d failed", i)
+				}
+			} else if err == nil || len(plain) != 0 {
+				t.Fatalf("key %d opened ciphertext %d", j, i)
+			}
+		}
 	}
 }
 

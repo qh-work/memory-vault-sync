@@ -69,6 +69,14 @@ The endpoint moves to a new random receive key every seven days without an onlin
 
 This limits historical exposure by window. It does not provide immediate erasure after a receipt, recovery from ongoing endpoint compromise, or protection for copies saved by recipients. File replacement and clearing buffers cannot guarantee physical erasure from SSDs, swap, snapshots, crash dumps, process memory or backups. Previously recorded v1 traffic gains no protection from a v2 upgrade.
 
+### Who can still read a message?
+
+Mail is addressed to individual recipients. There is no shared room key or group removal protocol. Removing a contact on one device cannot recall delivered plaintext or ciphertext the recipient already has keys for. For a team handoff, verify the current recipient list before sending, review queued work and exclude former recipients on every sending host.
+
+A normal card renewal reuses keys for overlapping windows. An old copy of the receive schedule can include keys for future dates. A genuinely fresh schedule protects new mail **only once senders use the verified replacement card**. It does not revoke a copied signing identity. If the signing secret may be compromised, replace the identity and verify the new ID independently.
+
+Run `go test ./internal/protocol -run '^TestFreshScheduleSeparatesCiphertextsWithinWindow$' -count=1` on the source tree containing this test. It uses one synthetic signing identity and two fresh receive schedules at the same timestamp. Each ciphertext opens with its own key and fails authentication with the other. Both keys stay available. This checks the cryptographic boundary directly. The separate inbox recovery test checks receipt replay.
+
 ## Key custody and recovery
 
 Keep the 32-byte unlock file and the authenticated database archive in separate protected locations. The original key and database salt both contribute to the identity. Named profiles use a separate `.memory-vault/v2` directory in the same OS account. Keep the entire live state directory private. On Unix the reference checks ownership, mode and single-link status of sensitive files. Windows requires operator-controlled ACLs. The operator must control every ancestor directory. Protect the machine running the unlocked profile.
