@@ -294,7 +294,8 @@ func (t *Transport) serve(ctx context.Context, l net.Listener, handle Handler, f
 			}()
 			stop := context.AfterFunc(ctx, func() { raw.Close() })
 			defer stop()
-			if raw.SetDeadline(time.Now().Add(5*time.Second)) != nil {
+			deadline := time.Now().Add(5 * time.Second)
+			if raw.SetDeadline(deadline) != nil {
 				return
 			}
 			conn := tls.Server(raw, cfg)
@@ -319,6 +320,20 @@ func (t *Transport) serve(ctx context.Context, l net.Listener, handle Handler, f
 				if err != nil || advertised.Addr() != ip {
 					return
 				}
+			}
+			if req.Op == "deliver" {
+				// A committed inbox row can wake the last local reader before
+				// its signed receipt is written. Only an already authenticated,
+				// fully read delivery may finish its reply on shutdown.
+				if !stop() || ctx.Err() != nil {
+					return
+				}
+				defer context.AfterFunc(ctx, func() {
+					by := time.Now().Add(250 * time.Millisecond)
+					if by.Before(deadline) && raw.SetWriteDeadline(by) != nil {
+						raw.Close()
+					}
+				})()
 			}
 			reply, err := handle(peer, req)
 			if err != nil {

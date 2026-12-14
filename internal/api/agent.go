@@ -229,7 +229,15 @@ func (s *Server) HandleAgent(ctx context.Context, line []byte) any {
 	args := map[string]jsontext.Value{}
 	for name, value := range raw {
 		switch name {
-		case "to", "request", "after", "topic", "aka", "intent", "memory", "reply":
+		case "after", "wait_ms":
+			// Validate the original number. Canonicalizing a fractional
+			// cursor or timeout first could round it to a valid integer.
+			var n uint64
+			if p.Decode(value, &n) != nil {
+				return failure(p.ErrInvalid)
+			}
+			args[name] = value
+		case "to", "request", "topic", "aka", "intent", "memory", "reply":
 			args[name] = value
 		case "remember", "recall", "receive", "send":
 			if op != "" {
@@ -283,6 +291,11 @@ func (s *Server) agentCall(ctx context.Context, op string, args []byte, mcp bool
 	}
 	// MCP cannot supply host retry keys or override a pinned destination.
 	if mcp && params["request"] != nil {
+		return failure(p.ErrInvalid)
+	}
+	// Waiting is an explicit host choice on the paired JSON Lines interface.
+	// Never add it to MCP, one-shot commands, or broad access grants.
+	if params["wait_ms"] != nil && (mcp || op != "receive" || s.Access.chat == "" || !s.Online) {
 		return failure(p.ErrInvalid)
 	}
 	if mcp && params["to"] != nil && (op != "send" || s.Access.chat != "") {
@@ -467,14 +480,17 @@ func (s *Server) agentAction(ctx context.Context, op string, args []byte) any {
 		return object{"ok": true, "untrusted": true, "hits": items, "partial": found.Partial}
 	case "receive":
 		var a struct {
-			After uint64 `json:"after"`
+			After  uint64  `json:"after"`
+			WaitMS *uint32 `json:"wait_ms"`
 		}
 		if p.Decode(args, &a) != nil {
 			return failure(p.ErrInvalid)
 		}
 		var entries []v.Delivery
 		var err error
-		if s.Access.chat != "" {
+		if a.WaitMS != nil {
+			entries, err = s.Vault.WaitActiveFrom(ctx, s.Access.chat, a.After, 3, time.Duration(*a.WaitMS)*time.Millisecond)
+		} else if s.Access.chat != "" {
 			entries, err = s.Vault.ReceiveActiveFrom(s.Access.chat, a.After, 3)
 		} else {
 			entries, err = s.Vault.ReceiveActive(a.After, 3)

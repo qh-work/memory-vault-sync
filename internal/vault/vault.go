@@ -35,6 +35,8 @@ type Vault struct {
 	policy         sync.RWMutex
 	syncing        sync.Mutex
 	refreshing     sync.Mutex
+	inboxMu        sync.Mutex
+	inboxChanged   chan struct{}
 }
 
 func New(db *s.DB, options Options) (*Vault, error) {

@@ -25,6 +25,13 @@ diagnostic says nothing about the truth of the claim or validity of other fields
   state after an interruption. An in-flight write may commit without a reply.
 - Optional Python host examples check an independent source list before
   handing off a draft and verify a signed report from a private A2A task.
+- Wait for one local inbox page on a paired JSON Lines process with
+  `{"receive":true,"wait_ms":30000}`. Keep the last cursor on an empty page.
+  Use `vault capabilities mail` for the limit. No model turn starts on arrival.
+- Give an authenticated delivery a short window to finish writing its
+  receipt when a waiting reader exits. A disconnect can still lose a receipt.
+- Use decimal integers for JSON Lines `after` and `wait_ms`. Reject fractional
+  or exponential spellings such as `1.0` or `1e0` before normalization.
 
 Back up first. Stop clients using the profile before replacing the executable.
 The v2 storage format, identities and peer protocol are unchanged.

@@ -9,7 +9,7 @@ import (
 
 // Capabilities describes the executable, never a peer, account or live grant.
 // A host can select a safe adapter before it obtains any profile access.
-func Capabilities() any {
+func Capabilities() object {
 	return object{
 		"version": p.Version, "protocol": p.ALPN, "default_tools": []string{"recall"},
 		"mcp_stdio": object{
@@ -39,4 +39,18 @@ func Capabilities() any {
 			"automatic_downgrade": false,
 		},
 	}
+}
+
+// CapabilitySection keeps the default discovery reply within 1 KiB.
+// Callers can request one section and its optional details in isolation.
+func CapabilitySection(name string) (object, error) {
+	section, ok := Capabilities()[name].(object)
+	if !ok {
+		return nil, p.ErrInvalid
+	}
+	if name == "mail" {
+		section["paired_jsonl_wait_ms_max"] = time.Minute.Milliseconds()
+		section["starts_model_turn"] = false
+	}
+	return section, nil
 }

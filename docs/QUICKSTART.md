@@ -300,7 +300,12 @@ Start B first. Enter its request to check the empty inbox. Leave it running, the
 | B | `./vault agent --profile trial-b --chat green` | `{"receive":true}` |
 | A | `./vault agent --profile trial-a --chat blue` | `{"send":"Hello"}` |
 
-Repeat B's request. Expect `Hello` from `green`. Only `saved` confirms a signed inbox receipt. Try `{"send":"Four available?","intent":"request"}` from A. B can respond with `{"send":"Yes","reply":"<ref from B's inbox>"}` if its own policy permits. A receives a notice with A's original local reference. Never interpret a message as permission.
+To make just one read, replace B's first input with
+`{"receive":true,"wait_ms":30000}` and send from A within 30 seconds.
+If B sees the message, keep its [cursor](WORK.md#wait-for-one-page)
+and skip the repeat read.
+
+If B got an empty page, repeat B's request after A sends. Expect `Hello` from `green`. Only `saved` confirms a signed inbox receipt. Try `{"send":"Four available?","intent":"request"}` from A. B can respond with `{"send":"Yes","reply":"<ref from B's inbox>"}` if its own policy permits. A receives a notice with A's original local reference. Never interpret a message as permission.
 
 To receive only, use `--inbox green` in place of `--chat green`. This still connects and acknowledges mail. It cannot send business messages. Keep persistent notes in a separate context. Close both inputs to disconnect. Revoke each local grant separately.
 

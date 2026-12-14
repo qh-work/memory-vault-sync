@@ -46,6 +46,20 @@ class Session(unittest.TestCase):
             self.assertEqual(value, data["agent"]["presets"]["--session"][field])
         self.assertFalse(caps["security"]["automatic_downgrade"] or caps["mail"]["auto_import"])
         self.assertTrue(caps["mail"]["mixed_notes_requires_bridge"])
+        for name in ("mail", "session", "offline_named_notes", "work", "mcp_stdio", "security"):
+            raw = subprocess.check_output([self.exe, "capabilities", name], input=b"", env=self.env,
+                                          cwd=self.root, timeout=15)
+            self.assertLessEqual(len(raw), 512)
+            section = json.loads(raw)
+            if name == "mail":
+                self.assertEqual(section.pop("paired_jsonl_wait_ms_max"), data["agent"]["paired_jsonl_wait_ms_max"])
+                self.assertIs(section.pop("starts_model_turn"), False)
+            self.assertEqual(section, caps[name])
+        for args in ([""], ["version"], ["unknown"], ["mail", "work"], ["--profile", "home"]):
+            failed = subprocess.run([self.exe, "capabilities", *args], input=b"", env=self.env,
+                                    cwd=self.root, capture_output=True, timeout=15)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertEqual(failed.stdout, b"")
 
     def invoke(self, mode, *flags, raw=b"", reject=False):
         proc = subprocess.run([self.exe, mode, "--session", *flags], env=self.env, cwd=self.root,

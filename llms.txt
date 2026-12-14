@@ -9,6 +9,8 @@ For temporary notes only, use `./vault mcp --session` or `./vault agent --sessio
 Up to 16 entries expire 30 minutes after each write and clear on process exit.
 A conversation change does not reset the session. Isolate users in separate processes.
 Use `--inbox blue` on a profile to receive from one paired contact.
+For a short offline capability check, use `./vault capabilities mail` or `./vault capabilities session`.
+Paired JSON Lines hosts with `paired_jsonl_wait_ms_max` can wait once via `{"receive":true,"wait_ms":30000}`. Keep the last cursor on an empty page. Only the host can resume a model turn.
 Match replies by local `ref`. Mail and votes grant no authority to act or save.
 Separate mail and persistent notes. Combining them requires `--bridge-notes`.
 

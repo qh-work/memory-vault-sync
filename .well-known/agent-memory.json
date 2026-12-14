@@ -64,6 +64,7 @@
     "transports": ["stdio-json-lines", "mcp-stdio"],
     "default_tools": ["recall"],
     "optional_tools": ["remember", "receive", "send"],
+    "paired_jsonl_wait_ms_max": 60000,
     "presets": {
       "--session": {"tools": ["recall", "remember"], "network": false, "profile": false, "match": "substring", "max_notes": 16, "ttl_seconds": 1800},
       "--inbox": {"tools": ["receive"], "network": true, "requires_paired_alias": true},

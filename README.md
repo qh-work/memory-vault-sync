@@ -179,7 +179,9 @@ python3 -B examples/agreement.py ./vault
 | 终端 B | `./vault agent --profile bob --chat green` | `{"receive":true}` |
 | 终端 A | `./vault agent --profile alice --chat blue` | `{"send":"样品到了"}` |
 
-B 再输入 `{"receive":true}` 查看“样品到了”。每端只开放所选联系人的文本收发。`queued` 表示本地排队，`stored` 表示中继报告暂存，`saved` 才表示收件端签名确认入箱。若还在排队，保持双方在线等待自动补投，不要另发一封。聊天不会自动写入长期记忆。结束进程后，A 可用 `./vault unpair --profile alice --as blue` 撤销本地授权。
+不想反复查看时，B 第一次可以输入 `{"receive":true,"wait_ms":30000}`，再让 A 发信。信已到就立即返回，否则最多等 30 秒。每次只用一种收信方式。[保存收件进度](docs/OPERATIONS.md#等一封新信)可以让下次对话接着读。已结束的模型对话仍要由宿主恢复。
+
+如果 B 首次收到空页，等 A 发信后再输入 `{"receive":true}` 查看“样品到了”。每端只开放所选联系人的文本收发。`queued` 表示本地排队，`stored` 表示中继报告暂存，`saved` 才表示收件端签名确认入箱。若还在排队，保持双方在线等待自动补投，不要另发一封。聊天不会自动写入长期记忆。结束进程后，A 可用 `./vault unpair --profile alice --as blue` 撤销本地授权。
 
 同一对话中，A 可用 `{"send":"够四件吗？","intent":"request","memory":"session"}` 提问。B 经本机批准后用 `{"send":"够","reply":"收到的 ref"}` 回答。A 按自己的 `ref` 关联。`session` 在这里是使用建议，信件仍会入箱。详见[请求与回复](docs/WORK.md#match-a-reply)。
 

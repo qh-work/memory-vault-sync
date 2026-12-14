@@ -30,7 +30,7 @@ const help = `Memory Vault — encrypted peer memory and agent mail
 vault demo                         Run a disposable loopback exchange
 vault demo --answer                Check a signed stock limit over loopback
 vault version                      Print the release version
-vault capabilities                 Describe the installed binary without opening a profile
+vault capabilities [SECTION]       Describe the installed binary without opening a profile
 vault verify-answer                Check a signed answer against local expectations from stdin
 vault init    --profile NAME
 vault remember --profile NAME [--topic NAME] [--aka WORDS] [--if-rev new|REV]
@@ -59,6 +59,8 @@ Agent and MCP provide only recall unless the host explicitly adds tools.
 Pass note text on stdin. Keep revisions in the host, out of prompts.
 --chat selects one paired contact and enables two-way mail with automatic retries.
 --inbox selects one contact for receiving only. Mail never executes instructions.
+On paired JSON Lines agents, receive can wait 1 to 60000 ms with wait_ms.
+Ask capabilities for mail, session, work, security, offline_named_notes or mcp_stdio.
 An agent with both mail and persistent notes also requires --bridge-notes.
 Pair over a private channel. Pipe the invitation line or use --out in a private directory.
 The line is too long to paste into many terminals. Never put it into a prompt.
@@ -390,7 +392,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return p.ErrInvalid
 	}
 	switch args[0] {
-	case "help", "--help", "-h", "version", "--version", "capabilities", "verify-answer":
+	case "help", "--help", "-h", "version", "--version", "verify-answer":
 		if len(args) != 1 {
 			return p.ErrInvalid
 		}
@@ -403,7 +405,17 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		_, err := fmt.Fprintln(out, p.Version)
 		return err
 	case "capabilities":
-		return output(out, api.Capabilities())
+		if len(args) == 1 {
+			return output(out, api.Capabilities())
+		}
+		if len(args) != 2 {
+			return p.ErrInvalid
+		}
+		section, err := api.CapabilitySection(args[1])
+		if err != nil {
+			return err
+		}
+		return output(out, section)
 	case "verify-answer":
 		return verifyAnswer(in, out, time.Now)
 	case "demo":
