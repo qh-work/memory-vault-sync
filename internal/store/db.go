@@ -133,6 +133,11 @@ func open(path string, key []byte, options openOptions) (*DB, error) {
 				return p.ErrCorrupt
 			}
 			if restoring != nil {
+				// A restored snapshot can predate a withdrawal. Its old structured
+				// outbox and agreements cannot be treated as live decisions.
+				if err := Put(t, "local", "work-generation", p.RandomID()); err != nil {
+					return err
+				}
 				if !ok {
 					return nil
 				}

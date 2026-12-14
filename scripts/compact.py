@@ -38,7 +38,7 @@ def exercise(binary):
             "read_only": tool_list(),
             "read_only_brief": tool_list("--brief"),
             "notes": tool_list("--allow", "recall,remember"),
-            "four_tools_one_alias": tool_list("--allow", "recall,remember,receive,send", "--to", "blue=" + identity),
+            "four_tools_one_alias": tool_list("--bridge-notes", "--allow", "recall,remember,receive,send", "--to", "blue=" + identity),
         }
         brief = subprocess.check_output([binary, "recall", *paths, "--brief"],
                                         input="配色".encode(), timeout=15)

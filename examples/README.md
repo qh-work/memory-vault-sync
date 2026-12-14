@@ -1,8 +1,16 @@
-# Two host examples for Memory Vault v2
+# Host examples for Memory Vault v2
 
-两个例子都用合成数据和独立临时库。只需要 Python 3.10 以上标准库和已核验的 v2 程序。模型不用安装任何组件。正式接入时请在宿主的可信代码里管理权限。
+以下例子使用合成数据和独立临时库。需要 Python 3.10+ 标准库和已核验的 v2 程序。跨语言示例还需 Node 24。模型不用安装任何组件。正式接入时请在宿主的可信代码里管理权限。
 
-Use Python 3.10+ and a verified [v2 binary](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.1). Run from the repository root. Substitute the path to your executable for `./vault`. These two scripts were added after the alpha.1 archives. Keep the repository layout so the relay example can import [the client](../clients/python/vault.py). Both examples use fresh temporary profiles and synthetic data.
+Use Python 3.10+ and a verified [v2 binary](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2). Run in the extracted ZIP or repository root. Substitute your executable for `./vault`. Keep the layout so the relay example can import [the client](../clients/python/vault.py).
+
+## Match two replies across hosts
+
+Run `python3 -B examples/portable.py ./vault` with Node 24 on PATH. The [Python buyer](portable.py) sends a plain order and two typed questions. The [Node stock host](portable.mjs) checks a fixed local policy and responds in reverse order. Expect `"4":"Yes"` and `"8":"No"`. The plain order is ignored. Both hosts use the native transport over loopback. Only the trusted host chooses the approved questions. Neither free text nor the sender's intent can grant access.
+
+## Collect and withdraw an explicit vote
+
+Run `python3 -B examples/agreement.py ./vault`. Three independent profiles exchange signed packets. [The proposer](agreement.py) counts zero votes for ordinary text, two for matching approvals and one after a withdrawal reaches it. The withdrawing host stops locally first. The other host may be stale. See [work v1](../docs/WORK.md) for the exact semantics and limits.
 
 ## Ask for a budget without getting a date
 

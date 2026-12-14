@@ -1,10 +1,25 @@
 # Try Memory Vault locally
 
-[Download v2.0.0-alpha.1](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.1). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
+[Download v2.0.0-alpha.2](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.2). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
 
 Local notes work even when the host forbids sockets. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
 
 **Upgrading from v1?** v2 starts fresh under `~/.memory-vault/v2/`, including the MCPB profile. Keep the original binary, unlock key and archive to read an older profile offline. Both endpoints, relays and directories need v2. Verify the new IDs and pair again. Your model still uses the same tools.
+
+**Upgrading from v2 alpha.1?** Stop existing processes and back up the profile and unlock key. Replace the executable on each endpoint. Keep the v2 identity. Do not reopen upgraded state with an older binary. Wait for both endpoints to support work v1 before sending typed mail. Existing combinations of persistent notes and mail require explicit `--bridge-notes`.
+
+## A disposable start
+
+Run `./vault capabilities` to check local support without opening a profile. For temporary notes only, start `./vault agent --session` and enter each line below in that process.
+
+```json
+{"remember":"Friday review","topic":"samples"}
+{"recall":"Friday"}
+```
+
+The hit has `from:"session"`. Restart and the same query has no hits. Up to 16 entries live in process memory. Each expires 30 minutes after the last write. For MCP use `mcp --session` alone. No profile, key file or socket is needed.
+
+To see two real hosts coordinate, run `python3 -B examples/portable.py ./vault` with Python 3.10+ and Node 24. It matches two replies in reverse order without sharing the inventory. Run `python3 -B examples/agreement.py ./vault` for two reviewers, an explicit vote and a withdrawal. Both use disposable profiles and loopback. See [Agent mail across hosts](WORK.md).
 
 ## Give a small model one local result
 
@@ -78,7 +93,9 @@ Start B first. Enter its request to check the empty inbox. Leave it running, the
 | B | `./vault agent --profile trial-b --chat green` | `{"receive":true}` |
 | A | `./vault agent --profile trial-a --chat blue` | `{"send":"Hello"}` |
 
-Repeat B's request. Expect `Hello` from `green`. Only `saved` confirms a signed inbox receipt. Close both inputs to disconnect. Revoke each local grant separately.
+Repeat B's request. Expect `Hello` from `green`. Only `saved` confirms a signed inbox receipt. Try `{"send":"Four available?","intent":"request"}` from A. B can respond with `{"send":"Yes","reply":"<ref from B's inbox>"}` if its own policy permits. A receives a notice with A's original local reference. Never interpret a message as permission.
+
+To receive only, use `--inbox green` in place of `--chat green`. This still connects and acknowledges mail. It cannot send business messages. Keep persistent notes in a separate context. Close both inputs to disconnect. Revoke each local grant separately.
 
 ```sh
 ./vault unpair --profile trial-a --as blue

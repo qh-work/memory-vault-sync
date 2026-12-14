@@ -68,14 +68,18 @@ func (r Record) Verify(author string, now int64) error {
 	return CheckClaim(r.Kind, r.Text, r.Tags)
 }
 
-// The application never interprets a message or a record as a command.
+// Content is encrypted for the destination. No message grants execution rights.
 type Content struct {
 	Text    string   `json:"text,omitempty"`
 	Records []Record `json:"records,omitempty"`
 	ReplyTo string   `json:"reply_to,omitempty"`
+	Work    *Work    `json:"work,omitempty"`
 }
 
 func (c Content) Validate(author string, now int64) error {
+	if c.Work != nil {
+		return c.CheckWork()
+	}
 	if c.Text == "" && len(c.Records) == 0 || len(c.Records) > MaxAttachments || c.ReplyTo != "" && !ValidID(c.ReplyTo) {
 		return ErrInvalid
 	}

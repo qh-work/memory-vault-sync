@@ -11,6 +11,26 @@ import (
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
 )
 
+func TestCapabilitiesBeforeProfile(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	var out bytes.Buffer
+	if err := run(t.Context(), []string{"capabilities"}, nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	var c map[string]any
+	if err := json.Unmarshal(out.Bytes(), &c); err != nil || c["version"] != p.Version || c["protocol"] != p.ALPN {
+		t.Fatal("capability probe failed")
+	}
+	if c["work"].(map[string]any)["auto_execute"] != false || c["session"].(map[string]any)["network"] != false ||
+		c["security"].(map[string]any)["automatic_downgrade"] != false || out.Len() > 1024 {
+		t.Fatal("invalid default policy or an oversized probe")
+	}
+	if err := run(t.Context(), []string{"capabilities", "--profile", "user"}, nil, &out); err != p.ErrInvalid {
+		t.Fatal("capability probe accepted profile flags")
+	}
+}
+
 func TestCLIConsentAndPaths(t *testing.T) {
 	dir := t.TempDir()
 	base := []string{"--state", filepath.Join(dir, "data"), "--key-file", filepath.Join(dir, "keys", "vault.key")}

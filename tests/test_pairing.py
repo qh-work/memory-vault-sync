@@ -132,7 +132,7 @@ class Pairing(unittest.TestCase):
             self.assertEqual(a(remember="disabled")["error"], "unauthorized")
             self.assertEqual(a(recall="disabled")["error"], "unauthorized")
             self.cli("pair", "stranger", "--as", "bad", raw=ticket, fail=True)
-        with self.chat("bob", "green", "--notes") as b, self.chat("alice", "blue") as a:
+        with self.chat("bob", "green", "--notes", "--bridge-notes") as b, self.chat("alice", "blue") as a:
             # Sending endpoint restarted. Do not resubmit the request or sync by hand.
             self.assertEqual(self.wait_for_mail(b), [{"from": "green", "text": mail}])
             self.assertFalse(b(recall="琥珀色")["hits"])
@@ -202,7 +202,7 @@ class Pairing(unittest.TestCase):
             renewal = host.stdout.readline(36 * 1024 + 2)
             self.cli("pair", "other", "--as", "green", raw=renewal, fail=True)
             self.cli("pair", "bob", "--as", "green", raw=renewal)
-        with self.chat("alice", "blue", "--notes") as a:
+        with self.chat("alice", "blue", "--notes", "--bridge-notes") as a:
             secret = ticket[:128].decode("ascii")
             self.assertEqual(a(remember=secret)["error"], "private_input")
             self.assertEqual(a(send=secret)["error"], "private_input")
@@ -322,7 +322,7 @@ class Pairing(unittest.TestCase):
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
             send(3, text="MCP message"), send(4, text="蓝" * 400),
             send(5, text="blocked", to="blue"), send(6, text="blocked", request="hidden-key"))
-        for extra in ((), ("--notes",)):
+        for extra in ((), ("--notes", "--bridge-notes")):
             raw = self.cli("mcp", "alice", "--chat", "blue", *extra, raw=requests)
             self.assertNotRegex(raw, rb"[0-9a-f]{64}|mv[12]\.|127\.0\.0\.1")
             _, listing, result, *rejected = raw.splitlines()

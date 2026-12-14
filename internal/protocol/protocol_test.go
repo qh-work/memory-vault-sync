@@ -180,6 +180,10 @@ func TestBoundaries(t *testing.T) {
 func FuzzWire(f *testing.F) {
 	f.Add([]byte(`{"op":"fetch","peer":"test"}`))
 	f.Add([]byte(`{"op":"find","op":"put"}`))
+	f.Add([]byte(`{"text":"Four?","work":{"kind":"request","memory":"session","v":1}}`))
+	f.Add([]byte(`{"text":"review","work":{"kind":"command","v":1}}`))
+	f.Add([]byte(`{"reply_to":"` + strings.Repeat("a", 64) + `","work":{"kind":"agree","v":1}}`))
+	f.Add([]byte(`{"text":"review","work":{"kind":"notice","kind":"request","v":1}}`))
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		var req Request
 		if DecodeCanonical(raw, &req) == nil {
@@ -188,6 +192,24 @@ func FuzzWire(f *testing.F) {
 				t.Fatal("non-roundtrip")
 			}
 			_ = req.Validate()
+		}
+		var c Content
+		if DecodeCanonical(raw, &c) == nil && c.Work != nil && c.Validate("", 0) == nil {
+			if len(c.Records) != 0 || c.Work.V != 1 || !bytes.Equal(mustEncode(t, c), raw) {
+				t.Fatal("invalid work content")
+			}
+			switch c.Work.Kind {
+			case "notice", "request", "command", "proposal":
+				if c.Text == "" || c.ReplyTo != "" && c.Work.Kind != "notice" {
+					t.Fatal("invalid text or linked notice")
+				}
+			case "agree", "decline", "withdraw":
+				if !ValidID(c.ReplyTo) || c.Text != "" || c.Work.Memory != "" {
+					t.Fatal("invalid decision shape")
+				}
+			default:
+				t.Fatal("unknown work kind")
+			}
 		}
 	})
 }

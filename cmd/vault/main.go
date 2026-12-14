@@ -28,15 +28,18 @@ const help = `Memory Vault — encrypted peer memory and agent mail
 
 vault demo                         Run a disposable loopback exchange
 vault version                      Print the release version
+vault capabilities                 Describe the installed binary without opening a profile
 vault init    --profile NAME
 vault remember --profile NAME [--topic NAME] [--aka WORDS]   Read one note from stdin
 vault recall   --profile NAME [--brief]                      Read one query from stdin
-vault send     --profile NAME --chat NAME [--request KEY]    Read one approved text
+vault send     --profile NAME --chat NAME [--request KEY] [--intent notice|request] [--memory session|review] [--reply REF]
 vault receive  --profile NAME --chat NAME [--after CURSOR]   Preview one page
 vault invite   --profile NAME --as NAME [--expect ID | --renew] [--scope SCOPE] [--listen IP:PORT | --via ID] [--out NEW_FILE]
 vault pair     --profile NAME --as NAME [same options except --renew and --out]       Read invitation from stdin
 vault unpair   --profile NAME --as NAME                      Revoke this contact
-vault agent   --profile NAME [--notes] [--chat NAME] [--allow recall,remember,receive,send] [--to NAME=ID]
+vault agent   --session             Temporary notes. No profile, network or disk
+vault agent   --profile NAME [--notes | --chat NAME | --inbox NAME]
+vault agent   --profile NAME --allow LIST [--to NAME=ID]
 vault mcp     --profile NAME [same access options as agent]
 vault init    --state DIR --key-file FILE
 vault run     --state DIR --key-file FILE [--admin] [--send] [network options]
@@ -49,6 +52,8 @@ Agent and MCP provide only recall unless the host explicitly adds tools.
 --notes creates a missing profile and grants local recall and remember.
 --brief shows one unambiguous local hit or a review/missing status.
 --chat selects one paired contact and enables two-way mail with automatic retries.
+--inbox selects one contact for receiving only. Mail never executes instructions.
+An agent with both mail and persistent notes also requires --bridge-notes.
 Pair over a private channel. Pipe the invitation line or use --out in a private directory.
 The line is too long to paste into many terminals. Never put it into a prompt.
 Agent reads short JSON lines such as {"recall":"topic"}. MCP uses JSON-RPC.
@@ -100,6 +105,8 @@ func output(w io.Writer, value any) error {
 
 type settings struct {
 	create, notes, brief, renew               bool
+	session, bridge, inbox                    bool
+	intent, memory, reply                     string
 	as, chat, expect, via                     string
 	topic, aka, request                       string
 	after                                     uint64
@@ -113,6 +120,7 @@ type settings struct {
 func parse(command string, args []string) (settings, error) {
 	var c settings
 	var profile, allow string
+	var inbox string
 	var recipients []string
 	fs := flag.NewFlagSet("vault", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -146,6 +154,9 @@ func parse(command string, args []string) (settings, error) {
 		choice(&c.chat, "chat", "")
 		if command == "send" {
 			choice(&c.request, "request", "")
+			choice(&c.intent, "intent", "")
+			choice(&c.memory, "memory", "")
+			choice(&c.reply, "reply", "")
 		} else {
 			fs.Uint64Var(&c.after, "after", 0, "")
 		}
@@ -184,6 +195,9 @@ func parse(command string, args []string) (settings, error) {
 		if command == "agent" || command == "mcp" {
 			choice(&allow, "allow", "")
 			fs.BoolVar(&c.notes, "notes", false, "")
+			fs.BoolVar(&c.session, "session", false, "")
+			fs.BoolVar(&c.bridge, "bridge-notes", false, "")
+			choice(&inbox, "inbox", "")
 			choice(&c.chat, "chat", "")
 			fs.Func("to", "", func(arg string) error { recipients = append(recipients, arg); return nil })
 		}
@@ -195,6 +209,30 @@ func parse(command string, args []string) (settings, error) {
 	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	if set["session"] {
+		// Select a completely separate, memory-only transport before resolving
+		// a home directory, opening a database or granting any network access.
+		if !c.session || len(args) != 1 {
+			return c, p.ErrInvalid
+		}
+		var err error
+		c.access, err = api.NewAccess("recall,remember", nil)
+		return c, err
+	}
+	if inbox != "" {
+		if !v.ValidName(inbox) || set["chat"] || set["notes"] || set["bridge-notes"] {
+			return c, p.ErrInvalid
+		}
+		c.inbox, c.chat = true, inbox
+	}
+	if c.reply != "" && c.intent == "" {
+		c.intent = "notice"
+	}
+	if c.reply != "" && (c.intent != "notice" || len(c.reply) != 22) ||
+		c.intent != "" && c.intent != "notice" && c.intent != "request" ||
+		c.memory != "" && (c.intent == "" || c.memory != "session" && c.memory != "review") {
+		return c, p.ErrInvalid
+	}
 	if set["chat"] && !v.ValidName(c.chat) || (command == "send" || command == "receive") && !set["chat"] {
 		return c, p.ErrInvalid
 	}
@@ -228,7 +266,7 @@ func parse(command string, args []string) (settings, error) {
 			// Shortcut permissions are complete, never modifiers of raw flags.
 			for name := range set {
 				switch name {
-				case "profile", "state", "key-file", "notes", "chat", "brief":
+				case "profile", "state", "key-file", "notes", "chat", "inbox", "brief", "bridge-notes":
 				default:
 					return c, p.ErrInvalid
 				}
@@ -247,6 +285,11 @@ func parse(command string, args []string) (settings, error) {
 			if err != nil {
 				return c, err
 			}
+			if c.access.MixesNotesAndMail() != c.bridge {
+				return c, p.ErrInvalid
+			}
+		} else if c.notes != c.bridge {
+			return c, p.ErrInvalid
 		}
 	}
 	if profile != "" {
@@ -300,6 +343,15 @@ func parse(command string, args []string) (settings, error) {
 }
 
 func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	if len(args) == 0 {
+		return p.ErrInvalid
+	}
+	switch args[0] {
+	case "help", "--help", "-h", "version", "--version", "demo", "capabilities":
+		if len(args) != 1 {
+			return p.ErrInvalid
+		}
+	}
 	switch args[0] {
 	case "help", "--help", "-h":
 		_, err := fmt.Fprint(out, help)
@@ -307,6 +359,8 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	case "version", "--version":
 		_, err := fmt.Fprintln(out, p.Version)
 		return err
+	case "capabilities":
+		return output(out, api.Capabilities())
 	case "demo":
 		return demo(ctx, out)
 	}
@@ -314,6 +368,11 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	c, err := parse(command, args[1:])
 	if err != nil {
 		return err
+	}
+	if c.session {
+		local := api.Server{Access: c.access, Session: api.NewSession()}
+		defer local.Session.Clear()
+		return stdioHost(ctx, &local, in, out, command, nil)
 	}
 	path := filepath.Join(c.state, "vault.db")
 	create := command == "init"
@@ -378,7 +437,11 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		if err != nil {
 			return err
 		}
-		c.access, err = api.NewChatAccess(c.chat, chat.ID, c.notes)
+		if c.inbox || command == "receive" {
+			c.access, err = api.NewInboxAccess(c.chat, chat.ID)
+		} else {
+			c.access, err = api.NewChatAccess(c.chat, chat.ID, c.notes)
+		}
 		if err != nil {
 			return err
 		}
@@ -510,7 +573,12 @@ func serve(parent context.Context, db *s.DB, c settings, mode string, in io.Read
 			return err
 		}
 	}
-	// Closing stdin ends a long-lived stdio host. Never print a greeting on MCP.
+	return stdioHost(ctx, &local, in, out, mode, networkErr)
+}
+
+// An idle stdin may stay open across cancellation. Both profile and
+// session hosts must return promptly so their caller can release state.
+func stdioHost(ctx context.Context, local *api.Server, in io.Reader, out io.Writer, mode string, networkErr <-chan error) error {
 	stdio := make(chan error, 1)
 	go func() { stdio <- local.Serve(ctx, in, out, mode == "mcp") }()
 	select {

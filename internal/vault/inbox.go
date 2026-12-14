@@ -12,15 +12,18 @@ type Delivery struct {
 	ID      string `json:"id"`
 	From    string `json:"from"`
 	Created int64  `json:"created"`
+	Ref     string `json:"-"` // local preview handle only
 	p.Content
 }
 type savedMessage struct {
-	Receipt p.Receipt
-	Seq     uint64
-	ChatSeq uint64 `json:",omitzero"`
-	Expires int64
-	Epoch   uint64
-	Bytes   int64
+	Receipt    p.Receipt
+	Seq        uint64
+	ChatSeq    uint64 `json:",omitzero"`
+	Expires    int64
+	Epoch      uint64
+	Bytes      int64
+	Generation string `json:",omitempty"`
+	Request    bool   `json:",omitzero"`
 }
 
 // Save the inbox row and exact signed receipt together. No success is observable
@@ -117,6 +120,14 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 			return receipt.Verify(id, packet.Header, now)
 		}
 		charge := int64(len(packet.Cipher) + p.SignatureSize)
+		var gen string
+		if c.Work != nil {
+			guard, err := trackWork(tx, peer, c, id, packet.Expires, now, false)
+			if err != nil {
+				return err
+			}
+			gen = guard.Generation
+		}
 		if err := tx.Adjust("seen", 1, 65536); err != nil {
 			return err
 		}
@@ -140,11 +151,23 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 		if err != nil {
 			return err
 		}
-		message := Delivery{seq, id, packet.From, packet.Created, c}
+		message := Delivery{Seq: seq, ID: id, From: packet.From, Created: packet.Created, Content: c}
 		if err := s.Put(tx, "inbox", s.Number(seq), message); err != nil {
 			return err
 		}
-		saved := savedMessage{Receipt: receipt, Seq: seq, Expires: packet.Expires, Epoch: peer.Epoch, Bytes: charge}
+		saved := savedMessage{Receipt: receipt, Seq: seq, Expires: packet.Expires, Epoch: peer.Epoch, Bytes: charge, Generation: gen}
+		if c.Work != nil && c.Work.Kind == "request" {
+			saved.Request = true
+			k := tx.Blind("reply", requestRef(tx, id))
+			if _, exists, err := s.Get[string](tx, "replies", k); err != nil {
+				return err
+			} else if exists {
+				return p.ErrConflict
+			}
+			if err := s.Put(tx, "replies", k, id); err != nil {
+				return err
+			}
+		}
 		if peer.Pair != nil {
 			if peer.Pair.Received >= p.MaxRevision {
 				return p.ErrCapacity
@@ -328,6 +351,11 @@ func expireSeen(tx *s.Tx, e expiry) error {
 	}
 	if m.Expires != e.At {
 		return p.ErrCorrupt
+	}
+	if m.Request {
+		if err := tx.Delete("replies", tx.Blind("reply", requestRef(tx, e.ID))); err != nil {
+			return err
+		}
 	}
 	if m.Seq == 0 {
 		return dropSeen(tx, key, m)

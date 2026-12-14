@@ -26,7 +26,7 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer, mcp boo
 			if reply == nil {
 				continue
 			}
-		} else if s.Access != nil {
+		} else if s.Access != nil || s.Session != nil {
 			reply = s.HandleAgent(ctx, reader.Bytes())
 		} else {
 			reply = s.Handle(ctx, reader.Bytes())

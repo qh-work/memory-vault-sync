@@ -16,6 +16,7 @@ const Authority = "untrusted_evidence_only"
 type Server struct {
 	Access    *Access
 	Vault     *v.Vault
+	Session   *Session
 	Endpoints []string
 	Admin     bool
 	Send      bool
@@ -35,6 +36,11 @@ type Response struct {
 }
 
 func (s *Server) Handle(ctx context.Context, line []byte) Response {
+	// A session host must not reach the operator API, even when an embedder
+	// accidentally leaves a full Vault and admin grants attached.
+	if s.Session != nil {
+		return failure(p.ErrAuth)
+	}
 	var req Request
 	if err := p.Decode(line, &req); err != nil {
 		return failure(err)
@@ -127,6 +133,9 @@ func (s *Server) run(ctx context.Context, r Request) (any, error) {
 		if len(a.Memories) > 0 && !s.Admin {
 			return nil, p.ErrAuth
 		}
+		if a.Work != nil && !s.Admin && a.Work.Kind != "notice" && a.Work.Kind != "request" {
+			return nil, p.ErrAuth
+		}
 		return vault.Send(a)
 	case "sync":
 		if !s.Online {
@@ -142,6 +151,27 @@ func (s *Server) run(ctx context.Context, r Request) (any, error) {
 		return nil, p.ErrAuth
 	}
 	switch r.Op {
+	case "withdraw":
+		var a byID
+		if err := decode(&a); err != nil {
+			return nil, err
+		}
+		if err := vault.Withdraw(a.ID); err != nil {
+			return nil, err
+		}
+		return object{"local": "withdrawn", "notification_sent": false}, nil
+	case "agreement":
+		var a byID
+		if err := decode(&a); err != nil {
+			return nil, err
+		}
+		return vault.Agreement(a.ID)
+	case "consensus":
+		var a v.Round
+		if err := decode(&a); err != nil {
+			return nil, err
+		}
+		return vault.Consensus(a)
 	case "card":
 		var a struct {
 			Renew bool `json:"renew"`
