@@ -118,7 +118,9 @@ check = {"answer": received_notice["answer"], "expected": {
 }}
 ```
 
-Use a trusted clock. `max_age` is 1–86,400 seconds, inclusive. A future observation, an expired answer or a mismatched key, audience, packet, exact question or rule fails with nonzero exit and no stdout. On success read `ok`, `statement`, `as_of` and `expires`. The result remains `untrusted:true` and `executable:false`. The verifier reads no profile and contacts no peer. It cannot detect revocation, disagreement between replies or a dishonest service. Check current grants and parse the statement under your own rule. Reject ambiguity and compare it with your own evidence before any action.
+Use a trusted clock. `max_age` is 1–86,400 seconds, inclusive. The reader requires a positive integer `as_of` in Unix seconds. A missing, null, malformed or future timestamp fails verification. Never substitute the time of receipt. At exactly `max_age` the answer can still pass if it has not expired. At `expires` it fails.
+
+Any verification failure, including a mismatched key, audience, packet, exact question or rule, returns a nonzero exit and no stdout. On success read `ok`, `statement`, `as_of` and `expires`. The result remains `untrusted:true` and `executable:false`. The verifier reads no profile and contacts no peer. It cannot detect revocation, disagreement between replies or a dishonest service. Check current grants and parse the statement under your own rule. Reject ambiguity and compare it with your own evidence before any action.
 
 Keep proofs private. They include stable identities, a digest of the question and the statement in plaintext once exported. See the [working example](../examples/answer.py) and [independent Node verifier](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.3/tests/answer-interop.test.mjs).
 
