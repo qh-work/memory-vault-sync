@@ -84,6 +84,8 @@ func main() {
 	if err := run(ctx, os.Args[1:], os.Stdin, os.Stdout); err != nil && !errors.Is(err, context.Canceled) {
 		code := p.Code(err)
 		switch {
+		case errors.Is(err, errUndated):
+			code = "undated"
 		case errors.Is(err, os.ErrExist):
 			code = "already_exists"
 		case errors.Is(err, os.ErrNotExist):

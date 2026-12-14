@@ -122,7 +122,20 @@ Use a trusted clock. `max_age` is 1–86,400 seconds, inclusive. The reader requ
 
 Any verification failure, including a mismatched key, audience, packet, exact question or rule, returns a nonzero exit and no stdout. On success read `ok`, `statement`, `as_of` and `expires`. The result remains `untrusted:true` and `executable:false`. The verifier reads no profile and contacts no peer. It cannot detect revocation, disagreement between replies or a dishonest service. Check current grants and parse the statement under your own rule. Reject ambiguity and compare it with your own evidence before any action.
 
-Keep proofs private. They include stable identities, a digest of the question and the statement in plaintext once exported. See the [working example](../examples/answer.py) and [independent Node verifier](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.4/tests/answer-interop.test.mjs).
+Keep proofs private. They include stable identities, a digest of the question and the statement in plaintext once exported. See the [working example](../examples/answer.py) and [independent Node verifier](https://github.com/qh-work/memory-vault-sync/blob/main/tests/answer-interop.test.mjs).
+
+### Handle a missing observation time
+
+If a complete v1 answer loses just `as_of`, the offline CLI exits 1 with
+`vault: undated` on stderr and **empty stdout**. Earlier releases through
+alpha.4 report `vault: invalid` for the same input. Null, zero and malformed
+times still report `invalid`. A failed freshness check can report `expired`.
+
+The `undated` diagnostic identifies a missing field. Other values may also
+be wrong. None of these diagnostics authenticates the statement
+or establishes whether it is true. The signature covers `as_of`. Deleting it
+changes what was signed. Keep the original private and request a fresh answer
+if a decision depends on it. Never guess a time or act on the failed input.
 
 ## Interoperate
 

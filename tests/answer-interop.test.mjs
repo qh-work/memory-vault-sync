@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -63,6 +64,28 @@ test('Node verifies a CLI answer against the exact request after the signer exit
   // Pin the issuer and question to the original exchange, independent of the answer.
   assert.deepEqual(claim, { v: 1, from: b.id, question_sha256: digest(question), ...fields });
   assert.ok(checkSignature(b.id, 'answer-v1', claim, signature));
+  // Removing an observation time changes the signed bytes. A diagnostic
+  // should reach the operator without sending the statement to the caller.
+  const { as_of, ...undated } = claim;
+  assert.equal(as_of, fields.as_of);
+  assert.equal(checkSignature(b.id, 'answer-v1', undated, signature), false);
+  const expected = { from: b.id, to: a.id, reply_to: id, question, rule: fields.rule, max_age: 90 };
+  function verify(value) {
+    return spawnSync(binary, ['verify-answer'], {
+      input: JSON.stringify({ answer: { ...value, signature }, expected }),
+      encoding: 'utf8', timeout: 10000,
+    });
+  }
+  for (const [value, reason] of [[undated, 'undated'], [{ ...claim, as_of: null }, 'invalid'],
+    [{ ...claim, statement: '共 18 件' }, 'unauthorized']]) {
+    const result = verify(value);
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr, 'vault: ' + reason + '\n');
+    assert.equal(result.stdout, '');
+  }
+  const control = verify(claim);
+  assert.equal(control.status, 0);
+  assert.equal(JSON.parse(control.stdout).statement, fields.statement);
   assert.equal(checkSignature(a.id, 'answer-v1', claim, signature), false);
   assert.equal(checkSignature(b.id, 'saved', claim, signature), false);
   for (const change of [{ question_sha256: digest(wrong) }, { statement: '共 18 件' },
