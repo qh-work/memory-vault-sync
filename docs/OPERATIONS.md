@@ -108,6 +108,28 @@ printf '%s' '读书会' | ./vault recall --profile mini --brief
 
 [发送结果丢失时怎样恢复](WORK.md#recover-a-send-after-losing-the-result)　即使正文和回复编号一样，再次调用 MCP `send` 也可能投递第二封信。需要断线恢复时，从第一次发送就用带稳定请求键的 JSON 行或单次命令。签收说明对方已保存来信，外部业务操作还需要自己的去重处理。
 
+### 单次命令如何安全更正
+
+适用于每次调用都会重启进程的宿主。先看 `vault capabilities` 的 `offline_named_notes.conditional_edit`。同一事项的所有写入者都应使用版本检查。普通 `remember --topic` 仍按提交顺序写入。
+
+以下是 POSIX 示例。选一个未使用过的配置名。先由一位宿主建库。
+
+```sh
+printf '%s' '海风读书会十点' | ./vault remember --profile meetingdemo --topic club --if-rev new
+printf '%s' 'club' | ./vault recall --profile meetingdemo --for-edit
+```
+
+1. `new` 只允许创建。先检查进程成功且 `ok` 和 `saved` 都为真。若多人从空目录同时建库，其他人可能收到 `file_missing` 或 `already_exists`。先检查配置，重新读取实际内容。
+2. `--for-edit` 只读。用标准输入传入完整的本机主题名，按写入时的大小写、空格与 Unicode 归一化规则查找。别名、正文和相似关键词无法代选主题。没有这个主题时返回空 `hits`，不代表其他资料里没有提到它。普通检索超出候选上限时，按已知主题名仍可精确读取。
+3. **先读，再决定。** 只接受一条完整的本机命中。把同一次命中的 `topic`、`text`、可选的 `aka` 和 `rev` 绑定在一起。缺少版本、截断、冲突或需要复核时停写。用 `--brief` 读完就做决定、写入前再补取版本，可能把同伴的新进度覆盖掉。版本只能来自工具回执。
+4. 核准正文后，用上一步的版本更正。下例中的 `REV` 由宿主从那次读取保存。要保留旧别名须同时带上原 `--aka`，省略会清空。请用参数数组，正文走标准输入。
+
+```sh
+printf '%s' '海风读书会十一点' | ./vault remember --profile meetingdemo --topic club --if-rev="${REV:?missing revision}"
+```
+
+已有库中，版本不符会返回 `conflict`。重新读并重新判断，不得取新版本自动重放旧稿。响应丢失时也先核对实际内容。重试遇到冲突无法证明第一次到底是否成功。条件写不与 `--request` 合用，精确读取不与 `--brief` 合用。两者只支持命名配置。版本本身不授予权限，但进程参数可能暴露版本、别名和主题。敏感元数据用受保护的标准输入输出连接处理。
+
 ### MCP
 
 下面的配置可直接创建本地读写配置。把 `vault` 换成宿主可执行文件路径，或让宿主在已配置的 PATH 中找到它。

@@ -124,6 +124,15 @@ class PerRequest(unittest.TestCase):
             self.rpc(client, "tools/call", {CAPS: {}}, name="remember", arguments=args, error=-32602)
             self.assertEqual(self.tool(client, "recall", query="Atlas")["hits"][0]["text"], "Atlas C14")
 
+    def test_brief_retired_alias_never_returns_a_revision(self):
+        with self.live("mcp", "one", "--notes") as writer:
+            old = self.tool(writer, "remember", text="展厅 B12", topic="展厅", aka="风铃展")
+            current = self.tool(writer, "remember", text="展厅 C14", topic="展厅", if_rev=old["rev"])
+        with self.live("mcp", "one", "--notes", "--brief") as client:
+            self.assertEqual(self.tool(client, "recall", query="风铃展"),
+                             {"ok": True, "untrusted": True, "status": "review"})
+            self.assertEqual(self.tool(client, "recall", query="展厅")["rev"], current["rev"])
+
     def test_revision_only_on_visible_complete_hits(self):
         with self.live("mcp", "one", "--notes") as writer:
             self.tool(writer, "remember", topic="long", text="Atlas " + "x"*180)

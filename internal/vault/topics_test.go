@@ -69,6 +69,9 @@ func TestTopicHistoryRestartAndForget(t *testing.T) {
 	if len(localHits(t, a, "atlas dispatch", 2)) != 0 {
 		t.Fatal("forgotten topic revived older evidence")
 	}
+	if gone, alias, err := a.ReadTopic(first.Topic); err != nil || gone.Topic != "" || alias != "" {
+		t.Fatal("forgotten topic remained editable", err)
+	}
 	check(t, a.SaveNote("unrelated new series", next, ""))
 	if oneHit(t, a, "atlas dispatch").Record.Text != "unrelated new series" ||
 		len(localHits(t, a, "saffron", 2)) != 0 {
@@ -91,6 +94,9 @@ func TestTopicAgainstConflictsAndOperatorLinks(t *testing.T) {
 	if oneHit(t, a, l.Topic).State != "conflicted" {
 		t.Fatal("hidden conflict")
 	}
+	if hit, _, err := a.ReadTopic(l.Topic); err != nil || hit.State != "conflicted" || hit.Revision() != "" {
+		t.Fatal("conflicted topic remained editable", err)
+	}
 	check(t, a.Forget(competing))
 	check(t, a.SaveNote("check-in Friday", l, ""))
 	head := oneHit(t, a, l.Topic)
@@ -99,6 +105,9 @@ func TestTopicAgainstConflictsAndOperatorLinks(t *testing.T) {
 	check(t, err)
 	a.restart(t)
 	want(t, a.SaveNote("check-in Saturday", l, ""), p.ErrConflict)
+	if _, _, err := a.ReadTopic(l.Topic); err != p.ErrConflict {
+		t.Fatal("edit bypassed an operator decision", err)
+	}
 	for _, query := range []string{l.Topic, "Tuesday", "Friday"} {
 		if oneHit(t, a, query).Record.ID != official {
 			t.Fatal("operator decision did not win")
@@ -122,6 +131,29 @@ func TestExactTopicWinsEvenWhenWordsAreHot(t *testing.T) {
 	if len(result.Hits) != 1 || result.Hits[0].Topic != l.Topic || !result.Partial {
 		t.Fatal("exact topic displaced by high-frequency postings")
 	}
+}
+
+func TestReadTopicBeyondKeywordBudget(t *testing.T) {
+	a := world().node(t)
+	label := Labels{Topic: "Atlas  dispatch", Aka: "desk"}
+	for i := range 100 {
+		check(t, a.SaveNote(fmt.Sprintf("Revision %d", i), label, ""))
+	}
+	ordinary, err := a.Recall("Atlas dispatch", 2)
+	check(t, err)
+	if !ordinary.Partial {
+		t.Fatal("lost the ordinary search bound")
+	}
+	a.restart(t)
+	hit, alias, err := a.ReadTopic("Ａｔｌａｓ DISPATCH")
+	check(t, err)
+	if hit.Topic != label.Topic || alias != label.Aka || hit.Record.Text != "Revision 99" || hit.Revision() == "" {
+		t.Fatal("failed exact local lookup")
+	}
+	_, err = a.SaveRevision("Published", label, hit.Revision())
+	check(t, err)
+	_, err = a.SaveRevision("Stale", label, hit.Revision())
+	want(t, err, p.ErrConflict)
 }
 
 func TestLocalLabelsAndAliasesNeverTravel(t *testing.T) {

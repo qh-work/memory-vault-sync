@@ -54,6 +54,9 @@ func readHostInput(ctx context.Context, in io.Reader, maximum int, line bool) (s
 // Read a single bounded value, including embedded newlines. Even a complete
 // JSON object is literal text, never a second tool request.
 func single(ctx context.Context, local *api.Server, c settings, op string, in io.Reader, out io.Writer) error {
+	if c.forEdit || c.ifRev != "" {
+		return singleOutput(out, local.HandleSingleEdit(ctx, c.editInput, c.topic, c.aka, c.ifRev))
+	}
 	args := map[string]any{}
 	var offline bool
 	if op == "receive" {
@@ -106,10 +109,17 @@ func single(ctx context.Context, local *api.Server, c settings, op string, in io
 		reply["offline"] = true
 		reply["partial"] = true
 	}
+	return singleOutput(out, result)
+}
+
+func singleOutput(out io.Writer, result any) error {
 	if err := output(out, result); err != nil {
 		return err
 	}
 	if failure, ok := result.(api.Response); ok && !failure.OK {
+		if failure.Error == p.Code(p.ErrConflict) {
+			return p.ErrConflict
+		}
 		return p.ErrInvalid
 	}
 	return nil

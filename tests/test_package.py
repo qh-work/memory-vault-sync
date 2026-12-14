@@ -166,7 +166,8 @@ class Packages(unittest.TestCase):
             for tool in discovery["agent"]["default_tools"] + discovery["agent"]["optional_tools"]:
                 self.assertIn(f"`{tool}`", skill)
             for name in ("examples/README.md", "examples/fields.py", "examples/relay.py", "examples/two_relay.py",
-                         "examples/answer.py", "examples/agreement.py", "docs/evidence/route-trials.json", "CONTRIBUTING.md"):
+                         "examples/answer.py", "examples/agreement.py", "examples/check_sources.py",
+                         "docs/evidence/route-trials.json", "CONTRIBUTING.md"):
                 self.assertIn(root + name, archive.namelist())
 
     def test_development_subset_is_not_a_release(self):

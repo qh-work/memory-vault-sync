@@ -112,6 +112,49 @@ Check the actual schema in `tools/list`. A write-only host with `--allow remembe
 
 Try `python3 -IB examples/handoff.py ./vault` from the extracted ZIP. This [three-client example](../examples/handoff.py) uses an isolated temporary home. A stale reminder is refused and the updated meeting time stays visible to a read-only client.
 
+### One process per edit
+
+If your host restarts for each call, check `offline_named_notes.conditional_edit`
+in `vault capabilities`. Give the host an approved, unused profile for this trial.
+
+```sh
+printf '%s' 'Atlas B12' | ./vault remember --profile exhibit --topic atlas --if-rev new
+printf '%s' 'atlas' | ./vault recall --profile exhibit --for-edit
+```
+
+Only the first call can create the topic. Check success, `ok` and `saved`.
+The second command is read-only and selects exactly the local topic using
+the same normalization as the writer. It ignores keywords and aliases.
+Keep the complete hit with its `topic`, `text`, optional `aka` and `rev` **before**
+deciding on a change. Stop on a missing revision, conflict, warning or truncated
+hit. Never fetch a new revision just to submit a decision made from older text.
+
+Have the host pipe approved new text to `vault remember --profile exhibit --topic atlas --if-rev=REV`.
+Replace REV with that hit's revision. Include the same `--aka` to keep an alias.
+Check each write. On conflict or a lost response, read and reconsider. A second
+unconditional writer can still replace the note. Keep revisions out of prompts.
+Arguments can appear in process listings. Use protected stdio for private labels.
+Conditional writes and `--request` are mutually exclusive.
+
+For ordinary lookups, `--brief` returns `review` when only history matches.
+If part of a query still matches, check the field you need in the current text.
+Finding the project name alone cannot establish a missing budget or date.
+
+### Check a handoff once
+
+If a second memo has yet to arrive, a complete search of the first memo can still
+produce the wrong draft. Keep a separate receipt of required source IDs for this
+workspace. Just before handing off, compare those IDs and the notes the editor
+actually saw with fresh reads. An error, missing item or changed source means
+keep the draft. Review the deliverable itself before release.
+
+Run `python3 -IB examples/check_sources.py ./vault` from an extracted ZIP.
+This [host example](../examples/check_sources.py) uses disposable fictional notes.
+It distinguishes a missing memo from one that has arrived but remains unread.
+A change warning requires review even after reading. `ready_for_review` only
+means the requested notes still match. It cannot discover a memo missing from the
+receipt, grant approval or lock several records together. Nothing is sent.
+
 ### Codex and VS Code
 
 Use the verified ZIP on the machine that will run the server. Replace the example path with the **absolute path** to the extracted binary, including `vault.exe` on Windows. A bare `vault` can start an unrelated program. Choose one client and an unused server name in a test profile. Trial notes clear when the server exits. Client logs and the registration can persist.

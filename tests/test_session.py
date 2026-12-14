@@ -38,6 +38,8 @@ class Session(unittest.TestCase):
         self.assertEqual(caps["mcp_stdio"]["per_request"], "2026-07-28")
         self.assertEqual(caps["offline_named_notes"], data["offline_named_notes"])
         self.assertTrue(caps["offline_named_notes"]["multiple_clients"])
+        self.assertEqual(caps["offline_named_notes"]["conditional_edit"],
+                         {"read": "--for-edit", "write": "--if-rev", "create": "new", "exact_topic": True})
         for field in ("v", "agent_send", "memory_hints", "reply_by_ref", "auto_execute", "signed_answer"):
             self.assertEqual(caps["work"][field], data["agent"]["work"][field])
         for field, value in caps["session"].items():

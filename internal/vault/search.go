@@ -79,6 +79,7 @@ type rank struct {
 	Kind       string
 	ExactTopic bool
 	NamedTopic bool
+	HeadMatch  bool
 	Text       string
 	Review     bool
 }
@@ -245,14 +246,18 @@ func (v *Vault) Recall(query string, limit int) (Search, error) {
 				}
 				r.Score += matches * 36
 			}
+			r.HeadMatch = r.ID == id
 			r.ID, r.Seq, r.Conflict = id, g.Seq, len(g.Conflicts) > 0
 			if reviewable(tx, rec, g) {
 				r.Kind, r.Text = rec.Kind, body
 			}
 			if pos, ok := index[id]; ok {
+				// A higher-scoring old match must not hide a valid current one.
+				matched := best[pos].HeadMatch || r.HeadMatch
 				if order(r, best[pos]) < 0 {
 					best[pos] = r
 				}
+				best[pos].HeadMatch = matched
 			} else {
 				index[id] = len(best)
 				best = append(best, r)
@@ -282,6 +287,7 @@ func (v *Vault) Recall(query string, limit int) (Search, error) {
 			if err != nil {
 				return err
 			}
+			e.CurrentMatch = r.HeadMatch
 			e.Review = r.Review
 			e.Older = r.Older
 			result.Hits = append(result.Hits, e)

@@ -47,6 +47,30 @@ class Minimal(unittest.TestCase):
         self.assertNotIn("C177", str(result))
         self.assertEqual(self.call("run", data=lines({"op": "status"}))[0]["result"]["pending"], 0)
 
+    def test_brief_historical_matches_require_review(self):
+        self.call("remember", "--topic", "cups", "--aka", "invoice", data="Cups as_of=10:00Z 预算 20")
+        self.call("remember", "--topic", "cups", "--aka", "青瓷", data="Cups max=12")
+        for query in ("as_of", "预算", "invoice", "收据"):
+            self.brief(query, "review")
+            self.assertEqual(self.call("recall", data=query)[0]["hits"],
+                             [{"from": "local", "topic": "cups", "text": "Cups max=12"}])
+            self.assertEqual(self.call("recall", "--for-edit", data=query)[0]["hits"], [])
+        for query in ("cups", "青瓷"):
+            self.brief(query, "evidence", "Cups max=12")
+        hidden, change = self.call("agent", "--brief", "--notes", data=lines(
+            {"recall": "invoice"}, {"remember": "Cups max=13", "topic": "cups"}))
+        self.assertEqual(hidden, {"ok": True, "status": "review", "untrusted": True})
+        self.assertEqual(change.get("error"), "conflict")
+
+    def test_brief_current_match_survives_a_stronger_historical_hit(self):
+        self.call("remember", "--topic", "bills", "--aka", "blue", data="invoice")
+        self.call("remember", "--topic", "bills", data="Blue receipt")
+        for query in ("blue", "invoice", "发票"):
+            self.brief(query, "evidence", "Blue receipt")
+        self.call("remember", "--topic", "parcel", data="tracking number")
+        self.call("remember", "--topic", "parcel", data="这是单号的字形示例。")
+        self.brief("tracking number", "review")
+
     def test_never_choose_between_ambiguous_or_partial_candidates(self):
         self.call("remember", data="Citrine goes to Rivermouth")
         self.call("remember", data="Citrine goes to Alpine")

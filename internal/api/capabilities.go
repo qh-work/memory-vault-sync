@@ -17,6 +17,7 @@ func Capabilities() any {
 		},
 		"offline_named_notes": object{
 			"multiple_clients": true, "agent_or_legacy_topic_update": "read_or_write_current_in_this_process",
+			"conditional_edit": object{"read": "--for-edit", "write": "--if-rev", "create": "new", "exact_topic": true},
 		},
 		"session": object{
 			"max_notes": sessionLimit, "ttl_seconds": int(sessionTTL / time.Second),

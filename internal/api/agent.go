@@ -110,6 +110,7 @@ func (a *Access) sender(id string) string {
 
 type preview struct {
 	Topic       string `json:"topic,omitempty"`
+	Aka         string `json:"aka,omitempty"`
 	Revision    string `json:"rev,omitempty"`
 	Review      bool   `json:"check,omitzero"`
 	Text        string `json:"text"`
@@ -167,6 +168,51 @@ func (s *Server) syncChat(ctx context.Context, scheduled, inboundOnly bool) erro
 	attempt, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	return s.Vault.SyncChat(attempt, s.Access.chat, scheduled, inboundOnly || !s.allowsAgent("send"))
+}
+
+// HandleSingleEdit is for hosts starting a process per operation. Only the
+// text comes from stdin. The host supplies the topic and precondition on
+// writes. On reads, stdin is the exact name selected by the host.
+func (s *Server) HandleSingleEdit(ctx context.Context, input, topic, aka, expected string) any {
+	if s.Vault == nil || s.Notes != nil || s.Session != nil || s.Brief || s.Online ||
+		!s.Access.NotesOnly() || !s.allowsAgent("recall") || s.allowsAgent("remember") != (expected != "") {
+		return failure(p.ErrAuth)
+	}
+	if ctx.Err() != nil {
+		return failure(p.ErrOffline)
+	}
+	if expected != "" {
+		if topic == "" {
+			return failure(p.ErrInvalid)
+		}
+		if expected == "new" {
+			expected = ""
+		}
+		rev, err := s.Vault.SaveRevision(input, v.Labels{Topic: topic, Aka: aka}, expected)
+		if err != nil {
+			return failure(err)
+		}
+		return object{"ok": true, "saved": true, "rev": rev}
+	}
+	if topic != "" || aka != "" {
+		return failure(p.ErrInvalid)
+	}
+	hit, alias, err := s.Vault.ReadTopic(input)
+	if err != nil {
+		return failure(err)
+	}
+	items := []preview{}
+	if hit.Topic != "" {
+		item := excerpt(hit.Record.Text, "local")
+		item.Topic, item.Aka = hit.Topic, alias
+		item.Conflict = hit.State == "conflicted"
+		item.Review = v.NeedsReview(hit.Record.Text)
+		if !item.Short && !item.Review && !item.Conflict {
+			item.Revision = hit.Revision()
+		}
+		items = append(items, item)
+	}
+	return object{"ok": true, "untrusted": true, "hits": items, "partial": false}
 }
 
 // HandleAgent accepts one small object per call. The regular run interface
@@ -399,15 +445,18 @@ func (s *Server) agentAction(ctx context.Context, op string, args []byte) any {
 			items = append(items, item)
 		}
 		if s.Brief {
+			// An old alias can locate a successor for review. Only show the
+			// text to a brief client when the current record also matches.
 			out := object{"ok": true, "untrusted": true, "status": "review"}
 			if !found.Partial {
 				switch len(found.Hits) {
 				case 0:
 					out["status"] = "missing"
 				case 1:
-					if len(items) == 1 && found.Hits[0].Local && !items[0].Short && !items[0].Review && !items[0].Conflict {
+					if e := found.Hits[0]; e.Local && e.CurrentMatch && len(items) == 1 &&
+						!items[0].Short && !items[0].Review && !items[0].Conflict {
 						out["status"], out["text"] = "evidence", items[0].Text
-						if rev := s.observed(found.Hits[0]); rev != "" {
+						if rev := s.observed(e); rev != "" {
 							out["rev"], out["topic"] = rev, items[0].Topic
 						}
 					}
