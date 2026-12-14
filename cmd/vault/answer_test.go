@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	"strings"
 	"testing"
 	"time"
@@ -44,6 +45,37 @@ func TestVerifyAnswerWithoutProfile(t *testing.T) {
 	})
 	if !bytes.Equal(out.Bytes(), append(want, '\n')) {
 		t.Fatal("unexpected verification output")
+	}
+	// Start from the accepted proof. Remove the member on the wire, rather
+	// than setting the Go field to zero and accidentally encoding it again.
+	for _, tc := range []struct {
+		name string
+		raw  string
+	}{
+		{"missing_as_of", ""},
+		{"null_as_of", "null"},
+		{"malformed_as_of", `"unknown"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var wire map[string]map[string]jsontext.Value
+			if err := p.Decode(data, &wire); err != nil || wire["answer"]["as_of"] == nil {
+				t.Fatal("control must contain the signed timestamp")
+			}
+			if tc.raw == "" {
+				delete(wire["answer"], "as_of")
+			} else {
+				wire["answer"]["as_of"] = jsontext.Value(tc.raw)
+			}
+			b, err := p.Encode(wire)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got bytes.Buffer
+			err = verifyAnswer(bytes.NewReader(b), &got, func() time.Time { return time.Unix(now, 0) })
+			if err != p.ErrInvalid || got.Len() != 0 {
+				t.Fatalf("verify-answer returned %v and %d bytes, want invalid and no output", err, got.Len())
+			}
+		})
 	}
 	reject := func(line string, unix int64) {
 		t.Helper()
