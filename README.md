@@ -42,12 +42,12 @@ printf '%s\n' '{"recall":"Atlas"}' | ./vault agent --session
 
 | 宿主 | 最短接入方式 |
 |---|---|
-| 只需短时记录 | `vault agent --session` 或 `vault mcp --session`，无需配置和网络。最多 16 条，每条写入后 30 分钟到期，进程结束即清空 |
-| 只接收一位联系人的消息 | `vault agent --profile mini --inbox blue`，需预先配对。宿主会联网签收，模型不能发信或查笔记 |
+| 只需短时记录 | `./vault agent --session` 或 `./vault mcp --session`，无需配置和网络。最多 16 条，每条写入后 30 分钟到期，进程结束即清空 |
+| 只接收一位联系人的消息 | `./vault agent --profile mini --inbox blue`，需预先配对。宿主会联网签收，模型不能发信或查笔记 |
 | 支持 MCPB 的客户端 | 打开对应的 `.mcpb`，核对只启用 `recall` 和 `remember`。同一系统用户复用本地配置 `mcpb-notes` |
-| 支持标准输入输出的 MCP 客户端 | 解压 ZIP，配置可执行文件和参数 `mcp --profile mini --notes` |
+| 支持标准输入输出的 MCP 客户端 | 解压 ZIP，给出程序的绝对路径。可用 [Codex 和 VS Code 配置](docs/QUICKSTART.md#codex-and-vs-code)先试临时记忆 |
 | 只能转发文本 | 宿主用下面的单次命令读写，操作与参数由宿主固定 |
-| 自建工具网关 | 启动 `vault agent --profile mini --notes`，一行 JSON 对应一次请求 |
+| 自建工具网关 | 启动 `./vault agent --profile mini --notes`，一行 JSON 对应一次请求 |
 | 已配置 MCP 的智能体 | 可选用 [Agent Skill](skills/memory-vault/SKILL.md) 识别需要复核的记忆、更新同一决定及区分暂存和签收。技能只提供操作说明 |
 | 宿主已使用 Docker | 按 [Docker setup](https://github.com/qh-work/memory-vault-sync/blob/main/docs/CONTAINER.md) 从源码构建本地 MCP 服务。每个信任范围使用独立数据卷 |
 
@@ -74,6 +74,8 @@ printf '%s' '春季展览' | ./vault recall --profile mini --brief
 此时返回 `review`，不再把旧展厅号送进模型。`--brief` 只改变查询结果。只有检索未受限、恰好命中一条本机身份写的完整笔记且没有已知冲突或变更提醒时，才给出原文。仅命中导入记录或检索不完整时返回 `review`。`missing` 表示本次检索未命中。宿主仍要核对主体、当前事实和执行权限。
 
 ## 让模型自己查
+
+下例用于支持 `mcpServers` 的客户端，允许持久读写。VS Code 编辑器的 `mcp.json` 使用 [`servers`](docs/QUICKSTART.md#codex-and-vs-code)。把新条目合入现有配置，保留其他服务。
 
 ```json
 {

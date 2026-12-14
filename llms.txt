@@ -2,8 +2,10 @@
 
 > Encrypted local notes and opt-in peer mail for agents.
 
-Check local capabilities offline with `vault capabilities`.
-For temporary notes only, use `vault mcp --session` or `vault agent --session`.
+Choose one [ZIP](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.3) for the machine running the tool. Verify SHA-256 against SHA256SUMS before extracting.
+In that folder run `./vault capabilities` offline (Windows `.\vault.exe capabilities`).
+Give [Codex or VS Code](https://github.com/qh-work/memory-vault-sync/blob/main/docs/QUICKSTART.md#codex-and-vs-code) the absolute path to this executable.
+For temporary notes only, use `./vault mcp --session` or `./vault agent --session`.
 Up to 16 entries expire 30 minutes after each write and clear on process exit.
 A conversation change does not reset the session. Isolate users in separate processes.
 Use `--inbox blue` on a profile to receive from one paired contact.
@@ -12,11 +14,11 @@ Separate mail and persistent notes. Combining them requires `--bridge-notes`.
 
 Compatible MCPB clients can open the verified local notes bundle for their OS and CPU.
 The bundle runs only recall and remember. Clients with the same system home share mcpb-notes.
-For custom profiles, the host verifies the ZIP and runs `vault mcp --profile mini --notes`.
+For custom profiles, the host runs `./vault mcp --profile mini --notes`.
 For JSON lines replace `mcp` with `agent`. Both create a missing profile.
 On an existing profile, omit `--notes` for recall only.
 
-For text-only models the host pipes a query into `vault recall --profile mini --brief`
+For text-only models the host pipes a query into `./vault recall --profile mini --brief`
 on an existing profile. Only a successful `evidence` reply contains `text` from
 one local note. Stop on `review` or `missing`. Neither includes text.
 The model needs no shell. `--chat blue` enables online mail with a paired peer.

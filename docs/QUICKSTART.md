@@ -64,6 +64,37 @@ Configure the verified executable as a stdio server. Use `mcp --session` for tem
 
 Check the actual schema in `tools/list`. A write-only host with `--allow remember` omits `topic`. Stop if you need a targeted update and this field is unavailable. Dropping the field could leave both decisions active.
 
+### Codex and VS Code
+
+Use the verified ZIP on the machine that will run the server. Replace the example path with the **absolute path** to the extracted binary, including `vault.exe` on Windows. A bare `vault` can start an unrelated program. Choose one client and an unused server name in a test profile. Trial notes clear when the server exits. Client logs and the registration can persist.
+
+**Codex CLI.** Check `codex mcp list` first. This changes your Codex configuration across projects.
+
+```sh
+codex mcp add memory-vault -- "/absolute/path/to/vault" mcp --session
+codex mcp get memory-vault
+```
+
+**VS Code.** Use **MCP: Open User Configuration** for the [editor-managed mcp.json](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). Merge this entry under `servers`. Keep other entries. Windows paths can use forward slashes such as `C:/Tools/Memory Vault/vault.exe`.
+
+```json
+{
+  "servers": {
+    "memoryVault": {
+      "type": "stdio",
+      "command": "/absolute/path/to/vault",
+      "args": ["mcp", "--session"]
+    }
+  }
+}
+```
+
+**Try a correction.** Start a fresh client. Check that this server offers only `recall` and `remember`. Ask your agent to save “Atlas B12” under topic `atlas`, then “Atlas C14” under the same topic. Check both calls for `saved:true`. Ask it to recall “Atlas” and inspect the tool result. Expect only C14. After restarting the server, the same tool query should have no hits. A new chat alone may keep the process alive.
+
+Remove the trial with `codex mcp remove memory-vault` or by deleting just the new VS Code entry.
+
+**Keep a correction across clients.** With permission to save notes, use `mcp --profile sample --notes` instead of `mcp --session` with an unused profile name. Repeat both writes. Stop the first server. Give the second client `mcp --profile sample` in the same system home. Confirm only `recall` is available and check for C14 alone. Removing a registration leaves persistent notes on disk.
+
 ### Memory Vault Notes
 
 For persistent notes in a host that accepts unsigned native MCP bundles, find `io.github.qh-work/memory-vault-sync` in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3) or choose one v2.0.0-alpha.3 bundle below. MCPB 0.3 lists the OS only. Check the CPU in the filename.
@@ -74,7 +105,9 @@ For persistent notes in a host that accepts unsigned native MCP bundles, find `i
 | macOS | [`darwin-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-darwin-amd64.mcpb) | [`darwin-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-darwin-arm64.mcpb) |
 | Windows | [`windows-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-windows-amd64.mcpb) | [`windows-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/memory-vault-notes-v2.0.0-alpha.3-windows-arm64.mcpb) |
 
-Compare the file's SHA-256 with its `fileSha256` in the registry and the matching line of [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/SHA256SUMS) before opening it. Matching hashes show the bytes agree. They do not authenticate the publisher.
+Select **just one** file for the machine running the server. Compare its SHA-256 with its `fileSha256` in the registry and the matching line of [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.3/SHA256SUMS) before opening it. Matching hashes show the bytes agree. They do not authenticate the publisher.
+
+Hosts may show all six or skip MCPB entirely. If import or launch fails, use the [ZIP and stdio setup](#connect-an-mcp-host). To reopen an existing bundle profile from the same system home, close the bundle first and pass `mcp --profile mcpb-notes` for read-only access.
 
 The bundle starts `mcp --profile mcpb-notes --notes`. Check that the host offers exactly `recall` and `remember` for this server. It cannot send mail. Clients sharing a system home can open the same notes in turn, even with different models or accounts. Use separate protected homes for different users. For temporary notes, read-only access, a different profile or peer mail, use the ZIP instead. Keep invitations and keys out of prompts.
 
