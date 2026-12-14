@@ -4,6 +4,7 @@ import io
 import json
 import posixpath
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -67,12 +68,14 @@ class Packages(unittest.TestCase):
                 item.update(size=len(data), sha256=package.digest(data))
                 names.append(item["file"])
         (self.out / "manifest.json").write_bytes(json.dumps(self.meta).encode())
+        if (self.out / "Start.html").exists():
+            names.append("Start.html")
         sums = "".join(f"{package.digest((self.out / n).read_bytes())}  {n}\n" for n in names)
         (self.out / "SHA256SUMS").write_bytes(sums.encode())
 
     def test_full_release_and_minimal_permissions(self):
         self.verify("--release")
-        self.assertEqual(len(list(self.out.iterdir())), 14)
+        self.assertEqual(len(list(self.out.iterdir())), 15)
         self.assertEqual(len(self.meta["archives"]), 6)
         self.assertEqual(self.meta["version"], package.version())
         for pair in self.meta["archives"]:
@@ -89,6 +92,23 @@ class Packages(unittest.TestCase):
                                  {"command": "${__dirname}/" + binary,
                                   "args": ["mcp", "--profile", "mcpb-notes", "--notes"]})
                 self.assertEqual([t["name"] for t in info["tools"]], ["recall", "remember"])
+
+    def test_local_chooser_against_trusted_fixture(self):
+        if not shutil.which("node"):
+            self.skipTest("Node 24 is needed for the offline form checks")
+        # Only execute the template built above from this checkout. Verification
+        # of downloaded archives must never execute a downloaded script.
+        subprocess.run(["node", str(package.ROOT / "tests" / "start.mjs"),
+                        str(self.out / "Start.html"), str(self.out)], check=True, timeout=30)
+
+    def test_reject_altered_page_even_with_rehashed_checksum(self):
+        page = self.out / "Start.html"
+        page.write_bytes(page.read_bytes().replace(b"connect-src 'none'", b"connect-src *"))
+        self.rehash()
+        with self.assertRaisesRegex(ValueError, "installer page"):
+            self.verify("--release")
+        with self.assertRaisesRegex(ValueError, "invalid installer page"):
+            package.start_page(package.version(), [{"file": "</script>"}])
 
     def test_registry_record_uses_verified_bundles(self):
         with redirect_stderr(io.StringIO()), patch.object(
@@ -152,11 +172,14 @@ class Packages(unittest.TestCase):
     def test_development_subset_is_not_a_release(self):
         self.meta["archives"] = self.meta["archives"][:1]
         self.rehash()
-        self.verify()
         with self.assertRaisesRegex(ValueError, "all six"):
             self.verify("--release")
+        (self.out / "Start.html").unlink()
+        self.rehash()
+        self.verify()
         self.out = self.out.parent / "single"
         build_fixture(self.out, "--platform", "linux-amd64")
+        self.assertFalse((self.out / "Start.html").exists())
         self.verify()
         with self.assertRaisesRegex(ValueError, "exactly six"):
             self.verify("--release")

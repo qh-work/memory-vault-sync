@@ -34,7 +34,9 @@ python3 scripts/package.py --release --out dist/release --expect-commit "$(git r
 python3 scripts/package.py --release --verify-only --out dist/release --expect-commit "$(git rev-parse HEAD)"
 ```
 
-For offline verification of a downloaded release, put exactly the six ZIPs, six MCPBs, `manifest.json` and `SHA256SUMS` in one folder. From the matching trusted source, run the last command with that folder as `--out`. Supplying the independently verified 40-character commit ID directly to `--expect-commit` avoids calling Git. Otherwise full verification uses the local Git HEAD. The verifier uses the Python standard library and runs no downloaded executable. Omit `--release` to check a development build with only the targets listed in its manifest.
+For offline verification of a downloaded release, put exactly the six ZIPs, six MCPBs, `Start.html`, `manifest.json` and `SHA256SUMS` in one folder. From the matching trusted source, run the last command with that folder as `--out`. Supplying the independently verified 40-character commit ID directly to `--expect-commit` avoids calling Git. Otherwise full verification uses the local Git HEAD. The verifier uses the Python standard library and runs no downloaded executable. Omit `--release` to check a development build with only the targets listed in its manifest.
+
+The standalone `Start.html` is generated only for a full release. Verification reconstructs its contents from the trusted template and the verified downloads without executing JavaScript.
 
 Full verification checks the source version, commit, names, file types, permissions, fixed timestamps, digests and bundled guides and examples against the source. Each MCPB uses the same executable as its matching ZIP and a deterministic MCPB 0.3 manifest. It starts only `mcp --profile mcpb-notes --notes` for local recall and writing. Neither format is signed. Matching checksums alone cannot authenticate the source. Rebuild independently and compare the per-platform `executable_sha256` values in `manifest.json`. Archive bytes also depend on Python and zlib versions.
 

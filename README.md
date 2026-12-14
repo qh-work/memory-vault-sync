@@ -57,7 +57,7 @@ printf '%s\n' '{"recall":"Atlas"}' | ./vault agent --session
 | 只接收一位联系人的消息 | `./vault agent --profile mini --inbox blue`，需预先配对。宿主会联网签收，模型不能发信或查笔记 |
 | 支持 MCPB 的客户端 | 打开对应的 `.mcpb`，核对只启用 `recall` 和 `remember`。同一系统用户复用本地配置 `mcpb-notes` |
 | 支持标准输入输出的 MCP 客户端 | 解压 ZIP，给出程序的绝对路径。可用 [Codex 和 VS Code 配置](docs/QUICKSTART.md#codex-and-vs-code)先试临时记忆 |
-| 只能转发文本 | 宿主用下面的单次命令读写，操作与参数由宿主固定 |
+| 只能转发文本 | 一位写者可用下方单次命令。多人更正请看[第二天怎么接上](#第二天怎么接上) |
 | 自建工具网关 | 启动 `./vault agent --profile mini --notes`，一行 JSON 对应一次请求 |
 | 已配置 MCP 的智能体 | 可选用 [Agent Skill](skills/memory-vault/SKILL.md) 识别需要复核的记忆、更新同一决定及区分暂存和签收。技能只提供操作说明 |
 | 宿主已使用 Docker | 按 [Docker setup](https://github.com/qh-work/memory-vault-sync/blob/main/docs/CONTAINER.md) 从源码构建本地 MCP 服务。每个信任范围使用独立数据卷 |
@@ -83,6 +83,12 @@ printf '%s' '春季展览' | ./vault recall --profile mini --brief
 ```
 
 此时返回 `review`，不再把旧展厅号送进模型。`--brief` 只改变查询结果。只有检索未受限、恰好命中一条本机身份写的完整笔记且没有已知冲突或变更提醒时，才给出原文。仅命中导入记录或检索不完整时返回 `review`。`missing` 表示本次检索未命中。宿主仍要核对主体、当前事实和执行权限。
+
+### 第二天怎么接上
+
+宿主沿用原库，查询时给项目名，例如“风铃展”。只查已有资料时选只读，别重复执行第一次的写入步骤。每次写入都要单独检查 `ok` 和 `saved`。即使两次写入都失败，随后仍可能查到昨天的正确结果。
+
+多个助手要更正同一事项时，每位写者各开一个 `agent --profile mini --notes`，在同一进程内先查完整内容，确认后再写。收到 `conflict` 就停下，重读后重新判断。[交接示例](examples/handoff.py)保留了读者看到的结果。普通单次 `remember` 按提交顺序写入，适合只有一位写者的场景。
 
 ## 让模型自己查
 

@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; base-uri 'none'; connect-src 'none'; frame-src 'none'; form-action 'none'; script-src 'sha256-%%SCRIPT_HASH%%'; style-src 'unsafe-inline'; img-src data:"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Memory Vault · 本机接入</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #123b37;
+        --text: #1c3434;
+        --muted: #4d6662;
+        --pine: #075d4e;
+        --line: #cedbd4;
+        --paper: #fff;
+        --pale: #e7f4eb;
+        --bg: #f2f5ef;
+        --code: #132d2c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--text);
+        background: var(--bg);
+        font:
+          15px/1.64 system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          'PingFang SC',
+          'Noto Sans CJK SC',
+          sans-serif;
+      }
+      button,
+      select,
+      .action,
+      input {
+        font: inherit;
+      }
+      button,
+      select,
+      .action,
+      .pick {
+        cursor: pointer;
+      }
+      button,
+      select,
+      .action,
+      .pick {
+        border-radius: 9px;
+        padding: 9px 13px;
+        background: white;
+        color: var(--ink);
+        border: 1px solid #b6c9c0;
+        font-weight: 600;
+      }
+      button:hover,
+      .pick:hover,
+      select:hover {
+        border-color: var(--pine);
+      }
+      :focus-visible,
+      .pick:focus-within {
+        outline: 3px solid #447bd5;
+        outline-offset: 3px;
+      }
+      a {
+        color: #005746;
+        text-underline-offset: 3px;
+        overflow-wrap: anywhere;
+      }
+      p,
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+      }
+      main,
+      header,
+      footer {
+        width: min(1060px, 92%);
+        margin: auto;
+      }
+      header,
+      .row,
+      .brand,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 26px 0 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        font-size: 21px;
+        letter-spacing: -0.6px;
+        font-weight: 760;
+        color: var(--ink);
+        gap: 10px;
+        justify-content: flex-start;
+      }
+      .badge {
+        font:
+          12px ui-monospace,
+          monospace;
+        border-radius: 5px;
+        background: #e1e9de;
+        padding: 5px 7px;
+        letter-spacing: 0;
+      }
+      .lang {
+        font-size: 13px;
+        padding: 6px 12px;
+        background: none;
+      }
+      section {
+        margin-top: 22px;
+      }
+      h1 {
+        font-size: clamp(26px, 3vw, 38px);
+        letter-spacing: -0.04em;
+        color: var(--ink);
+        line-height: 1.25;
+        margin-bottom: 9px;
+      }
+      h2 {
+        font-size: 19px;
+        line-height: 1.4;
+        color: var(--ink);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-weight: 680;
+      }
+      .step {
+        display: inline-grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        border: 1px solid #bad5c9;
+        border-radius: 50%;
+        font:
+          600 14px ui-monospace,
+          monospace;
+        color: var(--pine);
+        background: #f6fbf7;
+      }
+      .intro {
+        margin-top: 30px;
+      }
+      .muted,
+      small {
+        color: var(--muted);
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 11px;
+        margin: 20px 0 0;
+      }
+      .tabs button {
+        position: relative;
+        text-align: left;
+        padding: 16px;
+        border-color: var(--line);
+        font-size: 16px;
+        border-radius: 13px;
+      }
+      .tabs button[aria-pressed='true'] {
+        border-color: var(--pine);
+        box-shadow: 0 0 0 1px var(--pine);
+        background: var(--pale);
+      }
+      .tabs button[aria-pressed='true']::after {
+        content: '✓';
+        color: var(--pine);
+        position: absolute;
+        right: 14px;
+        top: 11px;
+      }
+      .tabs small {
+        display: block;
+        font-size: 13px;
+        font-weight: 450;
+        margin-top: 2px;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 0.91fr 1.09fr;
+        gap: 16px;
+        align-items: stretch;
+      }
+      .panel {
+        min-width: 0;
+        background: var(--paper);
+        padding: 24px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .field {
+        display: block;
+        margin-top: 16px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      select {
+        margin-top: 5px;
+        width: 100%;
+        height: 44px;
+        font-size: 15px;
+        min-width: 0;
+        max-width: 100%;
+        font-weight: 500;
+        text-overflow: ellipsis;
+      }
+      .field:has(select:disabled) {
+        opacity: 0.8;
+      }
+      .note {
+        font-size: 14px;
+        color: var(--muted);
+        margin-top: 13px;
+      }
+      .file {
+        font:
+          13px/1.55 ui-monospace,
+          Consolas,
+          monospace;
+        display: block;
+        overflow-wrap: anywhere;
+        color: var(--ink);
+        margin-top: 16px;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .action {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        background: var(--pine);
+        border-color: var(--pine);
+        color: white;
+        text-decoration: none;
+      }
+      .action:hover {
+        background: #06473c;
+      }
+      .action[aria-disabled='true'] {
+        color: #475e58;
+        background: #edf1ee;
+        border-color: #b6c9c0;
+        cursor: default;
+      }
+      .pick {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pick input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+        max-width: 100%;
+      }
+      .pick.off {
+        cursor: default;
+        color: #5d706c;
+        background: #edf1ee;
+      }
+      .pick input:disabled {
+        cursor: default;
+        opacity: 0;
+      }
+      code,
+      pre {
+        font:
+          14px/1.65 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+      }
+      .hash {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 13px;
+        word-break: break-all;
+        user-select: all;
+      }
+      #feedback {
+        margin-top: 9px;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      #feedback:empty {
+        display: none;
+      }
+      .ok {
+        color: var(--pine);
+      }
+      .bad {
+        color: #a12c1c;
+      }
+      .row button {
+        font-size: 13px;
+        padding: 6px 11px;
+      }
+      .bar {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .dark {
+        color: #ecfff5;
+        background: var(--code);
+        border-radius: 10px;
+        padding: 15px 17px;
+        margin: 14px 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #story {
+        padding: 14px 0 4px;
+        font-size: 15px;
+      }
+      .expect {
+        background: #eff7ee;
+        padding: 15px 18px;
+        border-radius: 11px;
+        line-height: 1.65;
+      }
+      .expect strong {
+        font-size: 14px;
+        color: var(--pine);
+        display: block;
+        margin-bottom: 4px;
+      }
+      .links,
+      footer {
+        font-size: 13px;
+        color: var(--muted);
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .links {
+        margin: 24px 0 20px;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 17px 0 32px;
+        line-height: 1.6;
+      }
+      .notice {
+        width: 85%;
+      }
+      button[hidden],
+      [hidden] {
+        display: none !important;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #local-path {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #b6c9c0;
+        border-radius: 9px;
+        background: white;
+        color: var(--ink);
+        font-size: 15px;
+      }
+      #local-path[aria-invalid='true'] {
+        border-color: #932916;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+      #path-hint {
+        font-weight: 450;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+      #path-wrap {
+        margin-top: 15px;
+      }
+      #continue {
+        margin-top: 12px;
+        color: var(--pine);
+        background: var(--pale);
+      }
+      @media (max-width: 760px) {
+        .columns {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        .tabs {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .panel {
+          padding: 19px;
+        }
+        .intro {
+          margin-top: 23px;
+        }
+        .tabs button {
+          font-size: 15px;
+          padding: 13px 14px;
+        }
+        .tabs button[aria-pressed='true']::after {
+          right: 10px;
+          top: 8px;
+        }
+        .tabs small {
+          font-size: 12px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        header {
+          padding: 18px 0 14px;
+        }
+        .notice {
+          width: 100%;
+        }
+        .action,
+        .pick {
+          font-size: 14px;
+        }
+        .links {
+          row-gap: 6px;
+        }
+      }
+      @media (max-width: 450px) {
+        .pair {
+          grid-template-columns: 1fr;
+          gap: 0;
+        }
+        .brand {
+          gap: 6px;
+        }
+        .badge {
+          font-size: 10px;
+        }
+        .lang {
+          padding: 5px 8px;
+          font-size: 12px;
+        }
+        .row {
+          align-items: flex-start;
+        }
+        .tabs {
+          gap: 9px;
+        }
+        .tabs button {
+          padding: 14px 11px 10px;
+        }
+        .tabs small {
+          line-height: 1.5;
+        }
+        h2 {
+          font-size: 18px;
+        }
+        section {
+          margin-top: 14px;
+        }
+        .panel {
+          padding: 16px;
+        }
+        .tabs button[aria-pressed='true']::after {
+          font-size: 12px;
+        }
+        .brand svg {
+          width: 27px;
+        }
+        .intro p {
+          font-size: 14px;
+        }
+        .dark {
+          font-size: 13px;
+        }
+        .field {
+          margin-top: 12px;
+        }
+      }
+      @media print {
+        body {
+          background: white;
+        }
+        #lang,
+        #copy,
+        .pick {
+          display: none;
+        }
+        .dark {
+          background: white;
+          color: black;
+          border: 1px solid #999;
+        }
+        .panel {
+          break-inside: avoid;
+        }
+        .tabs button[aria-pressed='false'] {
+          display: none;
+        }
+        .columns,
+        .tabs {
+          grid-template-columns: 1fr;
+        }
+        header {
+          padding: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#075d4e" />
+          <g fill="none" stroke="#eafff2" stroke-width="2.1">
+            <path d="M9 22L18 10l9 12M9 22l9 5 9-5" />
+            <circle cx="9" cy="22" r="3" fill="#075d4e" />
+            <circle cx="27" cy="22" r="3" fill="#075d4e" />
+          </g>
+          <circle cx="18" cy="10" r="4" fill="#bef798" /></svg
+        >Memory Vault <span class="badge">%%TAG%%</span>
+      </div>
+      <button id="lang" class="lang" type="button">English</button>
+    </header>
+    <main>
+      <noscript
+        ><p>
+          需要 JavaScript 才能离线选包和校验。
+          <a href="https://github.com/qh-work/memory-vault-sync/releases/tag/%%TAG%%"
+            >Manual download &amp; verification</a
+          >
+        </p></noscript
+      >
+      <section class="intro">
+        <h1 id="title">选择智能体能做的事</h1>
+        <p class="muted" id="sub"></p>
+        <div role="group" class="tabs" id="modes"></div>
+      </section>
+      <section class="columns">
+        <div class="panel">
+          <h2><span class="step">1</span><span id="a"></span></h2>
+          <label class="field"
+            ><span id="clientLabel"></span
+            ><select id="client"></select
+          ></label>
+          <div class="pair">
+            <label class="field"
+              ><span id="osLabel"></span
+              ><select id="os"></select
+            ></label>
+            <label class="field"
+              ><span id="cpuLabel"></span
+              ><select id="cpu"></select
+            ></label>
+          </div>
+          <p class="note" id="machine"></p>
+        </div>
+        <div class="panel">
+          <h2><span class="step">2</span><span id="b"></span></h2>
+          <code class="file" id="filename" aria-live="polite"></code>
+          <div class="actions">
+            <a class="action" id="download" target="_blank" rel="noopener noreferrer"></a
+            ><label class="pick" id="choose"
+              ><span id="check"></span><input id="file" type="file" accept=".mcpb,.zip"
+            /></label>
+          </div>
+          <code class="hash" aria-label="SHA-256" title="SHA-256" id="hash"></code>
+          <div role="status" id="feedback"></div>
+          <p class="note" id="source"></p>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="row">
+          <h2><span class="step">3</span><span id="c"></span></h2>
+          <button id="copy" type="button"></button>
+        </div>
+        <label class="field" id="path-wrap" hidden>
+          <span id="path-label"></span>
+          <input
+            id="local-path"
+            type="text"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="700"
+            aria-describedby="path-hint"
+          />
+          <span id="path-hint" role="status"></span>
+        </label>
+        <p id="story"></p>
+        <pre class="dark" id="config" tabindex="0"></pre>
+        <div class="expect"><strong id="test"></strong><span id="expect"></span></div>
+        <p class="note" id="priv"></p>
+        <button id="continue" type="button" hidden></button>
+      </section>
+      <nav class="links">
+        <a id="releases" href="https://github.com/qh-work/memory-vault-sync/releases/tag/%%TAG%%"></a>
+        <a href="https://github.com/qh-work/memory-vault-sync/releases/download/%%TAG%%/SHA256SUMS"
+          >SHA256SUMS</a
+        >
+        <a id="original" href="https://github.com/qh-work/memory-vault-sync/tree/%%TAG%%"></a>
+        <a
+          id="guide"
+          href="https://github.com/qh-work/memory-vault-sync/blob/%%TAG%%/docs/QUICKSTART.md#codex-and-vs-code"
+        ></a>
+        <a id="work" href="https://github.com/qh-work/memory-vault-sync/blob/%%TAG%%/docs/WORK.md"></a>
+        <a id="pilot" href="https://github.com/qh-work/memory-vault-sync/issues/20"></a>
+      </nav>
+    </main>
+    <footer><span class="notice" id="foot"></span><span>qh-work</span></footer>
+    <script id="assets" type="application/json">
+      "%%ASSETS%%"
+    </script>
+    <script>
+      'use strict'
+      const files = JSON.parse(document.getElementById('assets').textContent)
+      const $ = (id) => document.getElementById(id)
+      let en = false,
+        mode = 'session',
+        readProfile = 'atlasdemo',
+        key = 0,
+        current = null
+      const t = (zh, english) => (en ? english : zh)
+      const put = (id, zh, eng) => ($(id).textContent = t(zh, eng))
+      const types = ['session', 'keep', 'read', 'mail']
+      const names = [
+        ['本次便签', 'Try a note', '退出进程就清空', 'Clear on exit'],
+        ['接力记忆', 'Hand off', '重启后接着用', 'Keep a correction'],
+        ['只读查询', 'Read only', '查已有的资料库', 'Query existing notes'],
+        ['答复核验', 'Check a reply', '两端在本机演示', 'Two local peers'],
+      ]
+      function options(id, rows) {
+        const sel = $(id),
+          old = sel.value
+        sel.replaceChildren(...rows.map(([value, text]) => new Option(text, value)))
+        if (rows.some(([v]) => v === old)) sel.value = old
+      }
+      function render() {
+        document.documentElement.lang = en ? 'en' : 'zh-CN'
+        document.title = 'Memory Vault · ' + t('本机接入', 'Local setup')
+        put('lang', 'English', '中文')
+        put('title', '选择智能体能做的事', 'Choose what your agent can do')
+        put(
+          'sub',
+          '只给这次任务需要的权限。先用虚构信息试一次。',
+          'Grant only the access this task needs. Start with fictional data.',
+        )
+        $('modes').setAttribute('aria-label', t('任务', 'Task'))
+        if (!$('modes').children.length) {
+          for (const v of types) {
+            const b = document.createElement('button')
+            b.type = 'button'
+            b.id = 'task-' + v
+            b.append(document.createElement('span'), document.createElement('small'))
+            b.onclick = () => {
+              if (mode === v) return
+              readProfile =
+                v === 'read' && mode === 'keep' && $('client').value === 'mcpb' ? 'mcpb-notes' : 'atlasdemo'
+              mode = v
+              render()
+            }
+            $('modes').appendChild(b)
+          }
+        }
+        types.forEach((v, i) => {
+          const b = $('task-' + v),
+            a = names[i]
+          b.setAttribute('aria-pressed', String(mode === v))
+          b.children[0].textContent = t(a[0], a[1])
+          b.children[1].textContent = t(a[2], a[3])
+        })
+        put('a', '在哪运行', 'Choose a host')
+        put('clientLabel', '接入方式', 'Client')
+        put('osLabel', '操作系统', 'Operating system')
+        put('cpuLabel', '处理器架构', 'Processor')
+        options('os', [
+          ['', t('请选择系统', 'Choose OS')],
+          ['linux', 'Linux'],
+          ['darwin', 'macOS'],
+          ['windows', 'Windows'],
+        ])
+        options('cpu', [
+          ['', t('请选择架构', 'Choose CPU')],
+          ['amd64', 'x86-64 · Intel / AMD'],
+          ['arm64', 'ARM64'],
+        ])
+        const list = [
+          ['terminal', t('终端 · 原生程序', 'Terminal · native CLI')],
+          ['codex', 'Codex CLI'],
+          ['copilot', 'Copilot CLI / VS Code'],
+          ['vscode', t('VS Code · 旧版 Local', 'VS Code · older Local')],
+          ['mcp', t('通用 MCP · mcpServers', 'MCP · mcpServers')],
+          ['mcpb', t('MCPB · 本机笔记扩展', 'MCPB · local notes bundle')],
+        ]
+        options(
+          'client',
+          list.filter(([v]) => (mode === 'mail' ? v === 'terminal' : v !== 'mcpb' || mode === 'keep')),
+        )
+        $('client').disabled = mode === 'mail'
+        put(
+          'machine',
+          '按实际运行程序的机器选。苹果芯片请选 macOS 和 ARM64。MCPB 只在“接力记忆”下可选。',
+          'Choose the machine running the server. For Apple silicon use macOS and ARM64. MCPB is only available for Hand off.',
+        )
+        put('b', '下载与本机校验', 'Download and check locally')
+        put('check', '校验已下载的文件', 'Check local file')
+        put(
+          'source',
+          '本机核对 SHA-256。匹配只说明文件与本页记录一致。请先确认本页来源，再按客户端要求检查签名。',
+          'Checks SHA-256 locally against this page. Verify the source of this page and check your client’s signing requirements before use.',
+        )
+        put('test', '如何确认', 'Check the result')
+        put('releases', '发布说明', 'Release notes')
+        put('original', '审阅源码', 'Inspect source')
+        put('guide', '客户端指南', 'Client guide')
+        put('work', '通信指南', 'Peer guide')
+        put('pilot', '报告试用结果', 'Trial feedback')
+        put(
+          'foot',
+          '本页不收集数据。打开外部链接时对方网站能看到请求。只反馈客户端、系统和结果，别贴真实笔记、密钥或日志。',
+          'No analytics. External sites see requests when you follow links. Share the client, platform and outcome only. Keep notes, keys and logs private.',
+        )
+        update()
+      }
+      function message(text, ok) {
+        $('feedback').textContent = text
+        $('feedback').className = ok ? 'ok' : 'bad'
+      }
+      // Only insert a simple absolute executable path into JSON. Never put
+      // user-supplied text into shell commands, HTML, a link or a report.
+      function pathForJSON(path, win) {
+        if (!path || path.length > 700) return ''
+        const name = win ? path.replaceAll('\\', '/') : path
+        if (win ? !/^[A-Za-z]:\//.test(name) : !name.startsWith('/')) return ''
+        const parts = name.slice(win ? 3 : 1).split('/')
+        if (parts.pop() !== (win ? 'vault.exe' : 'vault')) return ''
+        for (const part of parts) {
+          if (
+            !part ||
+            part.startsWith(' ') ||
+            /[. ]$/.test(part) ||
+            !/^[\p{L}\p{N}\p{M} _()[\].-]+$/u.test(part)
+          )
+            return ''
+          if (win && /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part)) return ''
+        }
+        return name
+      }
+
+      function update(editPath = false) {
+        const win = $('os').value === 'windows',
+          client = $('client').value,
+          bundle = client === 'mcpb',
+          session = mode === 'session',
+          read = mode === 'read',
+          mail = mode === 'mail'
+        const match = files.find((r) => r.platform === $('os').value + '-' + $('cpu').value)
+        current = match ? (bundle ? match.mcpb : match) : null
+        if (editPath !== true) {
+          key++
+          $('file').value = ''
+          message('', false)
+        }
+        $('file').disabled = !current
+        $('choose').classList.toggle('off', !current)
+        $('download').setAttribute('aria-disabled', String(!current))
+        if (current)
+          $('download').href =
+            'https://github.com/qh-work/memory-vault-sync/releases/download/%%TAG%%/' + current.file
+        else $('download').removeAttribute('href')
+        const ftype = bundle ? 'MCPB' : 'ZIP'
+        $('filename').textContent = current
+          ? current.file
+          : t('选好系统和处理器后显示对应文件。', 'Select the OS and CPU to see the correct file.')
+        $('download').textContent =
+          t('下载 ', 'Get ') + ftype + (current ? ' · ' + (current.size / 1e6).toFixed(2) + ' MB' : '') + ' ↗'
+        $('hash').textContent = current ? current.sha256 : ''
+        const exe = win ? '.\\vault.exe' : './vault',
+          abs = win ? 'C:/Tools/Memory Vault/vault.exe' : '/absolute/path/to/vault'
+        $('continue').hidden = mode !== 'keep'
+        put(
+          'continue',
+          bundle ? '下次只查 · 改用 ZIP' : '下次只查 · 查看配置',
+          bundle ? 'Read next time using a ZIP' : 'Show the read-only setup',
+        )
+        const args = session
+          ? ['mcp', '--session']
+          : ['mcp', '--profile', read ? readProfile : 'atlasdemo', ...(read ? [] : ['--notes'])]
+        let config, story
+        const cmdline = client === 'terminal'
+        const jsonClient = ['mcp', 'vscode', 'copilot'].includes(client)
+        const input = $('local-path')
+        $('path-wrap').hidden = !jsonClient
+        if (!jsonClient) input.value = ''
+        put(
+          'path-label',
+          '可选 · 把本机程序的完整路径填入 JSON',
+          'Optional · put the local executable path in JSON',
+        )
+        input.placeholder = abs
+        const path = jsonClient ? pathForJSON(input.value, win) : ''
+        const invalid = jsonClient && !!input.value && !path
+        $('copy').disabled = invalid
+        input.setAttribute('aria-invalid', String(invalid))
+        if (invalid)
+          put(
+            'path-hint',
+            '请用完整本机路径，末尾为 vault 或 Windows 的 vault.exe。特殊路径可以留空后手动改模板。',
+            'Use a simple absolute path ending in vault or vault.exe for Windows. For other paths clear the field and edit the template manually.',
+          )
+        else
+          put(
+            'path-hint',
+            '只在本页生成配置。复制后路径会进入剪贴板，请勿转发。',
+            'Used only on this page. A copied configuration includes the path. Keep it private.',
+          )
+        const saved =
+          mode === 'keep' && !bundle
+            ? t(
+                '仅在获准持久保存时使用。将 atlasdemo 换成未使用过的库名。',
+                'Get permission to save persistent notes and replace atlasdemo with an unused profile name. ',
+              )
+            : ''
+        put('copy', '复制示例', 'Copy example')
+        if (mail) {
+          config = exe + ' demo --answer'
+          put('c', '在本机核验一条答复', 'Check a local reply')
+          story = t(
+            '在已核对的 ZIP 解压目录运行。两个临时身份通过本机回环通信，需要允许本机套接字。',
+            'Run in the verified ZIP folder. Two disposable peers communicate over loopback. Local sockets are required.',
+          )
+          put(
+            'expect',
+            '仓库签发“最多 12 件”。13 件被排除，12 件仍待确认。换一个问题会得到 wrong_question_rejected 为 true。',
+            'A signed limit of 12 rules out 13. Availability of 12 remains unconfirmed. A different question yields wrong_question_rejected set to true.',
+          )
+          put(
+            'priv',
+            '演示不会下单。真实通信须另行配对并授权。离线核验无法发现后来发生的撤销。',
+            'No order is placed. Live mail needs explicit pairing and authorization. Offline verification cannot see a later revocation.',
+          )
+        } else {
+          const ask =
+            t(
+              '先用主题 atlas 保存“Atlas B12”，再用同一主题改成“Atlas C14”。两次都确认保存成功后，查询 Atlas。',
+              'Save “Atlas B12” under topic atlas. Change it to “Atlas C14” using the same topic. After both saves succeed, look up Atlas.',
+            ) +
+            (mode === 'keep' && !cmdline
+              ? t(
+                  ' 若工具提供 if_rev，更正时传入首次成功保存的 rev。发生冲突就重新查并停下，不要直接重试。',
+                  ' If offered, set if_rev on the correction to the rev returned by the first save. On conflict, look up the topic and stop.',
+                )
+              : '')
+          const readAsk = t(
+            '只用 recall 查询 Atlas，读出笔记里的展厅号。没有把握时停下。',
+            'Use recall to look up Atlas and report the room from the note. Stop if uncertain.',
+          )
+          if (bundle) {
+            config = ask
+            story = t(
+              '用支持未签名原生 MCPB 的客户端打开已校验文件。固定使用 mcpb-notes 持久库。请在空白测试主目录试用。',
+              'Open the checked bundle in a client that supports unsigned native MCPB files. It uses the fixed persistent mcpb-notes profile. Use an empty test home.',
+            )
+            put('c', '导入扩展，再告诉智能体', 'Import the bundle, then ask')
+          } else if (cmdline) {
+            const input = read
+              ? []
+              : ['{"remember":"Atlas B12","topic":"atlas"}', '{"remember":"Atlas C14","topic":"atlas"}']
+            const argv = ['agent', ...args.slice(1)].join(' ')
+            const rows = [...input, '{"recall":"Atlas"}']
+            const send = (items, flags) => {
+              const literal = items.map((row) => "'" + row + "'")
+              const pipe = win ? '@(' + literal.join(', ') + ')' : "printf '%s\\n' " + literal.join(' ')
+              return pipe + ' | ' + exe + ' ' + flags
+            }
+            config = send(rows, argv)
+            if (!read) config += '\n' + send(rows.slice(-1), session ? argv : 'agent --profile atlasdemo')
+            story =
+              t('在已核验的 ZIP 解压目录用', 'In the verified ZIP folder, use ') +
+              (win ? ' PowerShell' : ' POSIX shell') +
+              t(' 运行。', '.') +
+              (read
+                ? ''
+                : t('第二行在新进程中只查不写。', ' The second command only queries in a fresh process.'))
+            put('c', '运行本机示例', 'Try the local command')
+          } else {
+            const spec = { type: 'stdio', command: path || abs, args }
+            if (client === 'copilot') spec.tools = read ? ['recall'] : ['recall', 'remember']
+            if (client === 'mcp') delete spec.type
+            config =
+              client === 'codex'
+                ? 'codex mcp add memory-vault -- "' + abs + '" ' + args.join(' ')
+                : JSON.stringify(
+                    { [client === 'vscode' ? 'servers' : 'mcpServers']: { memoryVault: spec } },
+                    null,
+                    2,
+                  )
+            story = path
+              ? t('请核对路径和工具权限。', 'Check the path and permissions. ')
+              : t(
+                  '把示例路径换成已核验程序的绝对路径。',
+                  'Replace the example path with the verified executable’s absolute path. ',
+                )
+            if (client === 'codex')
+              story += t(
+                '先用 codex mcp list 检查名称是否空闲。该配置跨项目生效。试用完可用 codex mcp remove memory-vault 移除注册。',
+                'Check the name with codex mcp list. This applies across projects. Remove your trial registration with codex mcp remove memory-vault.',
+              )
+            if (client === 'copilot')
+              story += t(
+                '合入 Copilot 的 mcp-config.json，默认在 ~/.copilot 目录。请保留原有服务。',
+                'Merge into Copilot’s mcp-config.json under COPILOT_HOME (default ~/.copilot). Keep existing services.',
+              )
+            if (client === 'vscode')
+              story += t(
+                '在旧版 Local 模式用 MCP: Open User Configuration 打开 mcp.json，合入 servers。保留其他服务。',
+                'In older Local mode, run MCP: Open User Configuration. Merge into servers in mcp.json. Keep existing entries.',
+              )
+            if (client === 'mcp')
+              story += t(
+                '只适用于 mcpServers 格式。把条目合入已有配置，保留其他服务。',
+                'For mcpServers clients only. Merge the entry and keep existing services.',
+              )
+            put('c', '配置本机工具', 'Connect the local tool')
+          }
+          const how = cmdline || bundle ? '' : (read ? readAsk : ask) + ' '
+          let outcome
+          if (session) {
+            outcome = cmdline
+              ? t(
+                  '前两条回复都要有 ok 和 saved 为 true。第一次查询只见 C14。第二条命令返回空的 hits。',
+                  'Check ok and saved are both true on each of the first two replies. Expect C14 alone on the first query and an empty hits list in the new process.',
+                )
+              : t(
+                  '应只查到 C14。重启服务进程后只执行查询，应为空。新对话可能复用同一进程。',
+                  'Expect C14 alone. Restart the server and repeat only the query. Expect no hits. A new chat may reuse the same process.',
+                )
+            put(
+              'priv',
+              '临时记录最多 16 条，每条最后写入后保留 30 分钟，进程退出即清空。客户端可能有自己的日志。',
+              'Up to 16 notes live for 30 minutes after each write and clear on process exit. Clients may keep logs.',
+            )
+          } else if (read) {
+            outcome = t(
+              '已有试用库应只查到 C14。其他库按实际内容返回。MCP 只应显示 recall。未命中或需复核时不要猜。',
+              'The corrected trial profile should return only C14. Other profiles depend on their contents. MCP should list only recall. Stop on missing or ambiguous data.',
+            )
+            if (readProfile === 'mcpb-notes') {
+              put(
+                'priv',
+                '已沿用扩展的 mcpb-notes 库名。请下载同一平台的 ZIP 并核验，用同一用户运行。新的只读进程不能撤销原扩展的写权限。只读工具仍能查询整个库，底层目录需可写。',
+                'This uses the bundle’s mcpb-notes profile. Verify and extract a ZIP for the same machine and run as the same user. The bundle keeps its write permission. This new read-only process can query the whole profile. Its directory still needs write access.',
+              )
+            } else
+              put(
+                'priv',
+                '把 atlasdemo 换成已获准且写入时使用的库名。若接手同一用户的 MCPB 请改用 mcpb-notes。只读工具仍能查询整个库，底层目录需可写。',
+                'Replace atlasdemo with the same approved profile name that the writer used. For a bundle in the same trusted home, replace atlasdemo with mcpb-notes. Read-only tools can query the whole profile. Its directory still needs write access.',
+              )
+          } else {
+            outcome = cmdline
+              ? t(
+                  '首次写入的前两条结果都要有 ok 和 saved 为 true，两次查询都只见 C14。只看退出码或查询会漏掉冲突。下次选只读查询，沿用原库名。',
+                  'For a first run, check ok and saved are both true on each of the first two replies. Both queries should show only C14. Exit code or query results alone can hide a conflict. Next time choose Read only with the same profile.',
+                )
+              : t(
+                  '查询只应看到 C14。让第二个客户端在同一用户下打开同一库，只查 Atlas。原客户端可以保持在线。',
+                  'Expect C14 alone. The second client can open the same profile in the same trusted home. Look up Atlas without saving again. Both clients can stay open.',
+                )
+            put(
+              'priv',
+              bundle
+                ? '同一系统主目录共用 mcpb-notes。该扩展可查可写，不能通信。'
+                : '此示例只在本机查询和写入。',
+              bundle
+                ? 'Clients in the same home share mcpb-notes. The bundle reads and writes local notes only.'
+                : 'This setup reads and writes local notes only.',
+            )
+            $('priv').textContent += t(
+              '临时记录不会迁入。每个独立写入者各用自己的进程。移除注册不会清除笔记。',
+              ' Session notes do not migrate. Give each writer its own process. Removing a registration leaves notes on disk.',
+            )
+          }
+          $('expect').textContent = how + outcome
+        }
+        $('config').textContent = invalid ? '' : config
+        $('config').hidden = invalid
+        $('story').textContent = saved + story
+      }
+      $('continue').onclick = () => {
+        if (mode !== 'keep') return
+        $('task-read').onclick()
+        $('task-read').focus()
+      }
+      $('file').onchange = async function () {
+        const ticket = ++key,
+          choice = current,
+          file = this.files[0]
+        if (!file || !choice) {
+          message('', false)
+          return
+        }
+        if (file.size !== choice.size) {
+          message(t('文件大小不符，请勿运行。', 'Size mismatch. Do not run this file.'), false)
+          return
+        }
+        message(t('正在本机核对…', 'Checking locally…'), true)
+        try {
+          const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))]
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('')
+          if (key !== ticket) return
+          const ok = hash === choice.sha256
+          message(
+            ok
+              ? t('SHA-256 一致。请确认来源可信。', 'SHA-256 matches. Check that you trust the source.')
+              : t('摘要不符，请勿运行。', 'Digest mismatch. Do not run this file.'),
+            ok,
+          )
+        } catch {
+          if (key === ticket)
+            message(
+              t(
+                '此浏览器无法计算摘要。请按发布页说明手动核对。',
+                'Local check unavailable. Use the release verification instructions.',
+              ),
+              false,
+            )
+        }
+      }
+      $('local-path').oninput = () => update(true)
+      $('copy').onclick = async () => {
+        if ($('copy').disabled) return
+        const ticket = key,
+          value = $('config').textContent
+        try {
+          await navigator.clipboard.writeText(value)
+          if (ticket === key && value === $('config').textContent) put('copy', '已复制', 'Copied')
+        } catch {
+          if (ticket !== key || value !== $('config').textContent) return
+          window.getSelection().selectAllChildren($('config'))
+          put('copy', '已选中，请手动复制', 'Selected. Copy manually.')
+        }
+      }
+      for (const id of ['client', 'os', 'cpu'])
+        $(id).onchange = () => {
+          if (id === 'os') $('local-path').value = ''
+          update()
+        }
+      $('lang').onclick = () => {
+        en = !en
+        render()
+      }
+      render()
+    </script>
+  </body>
+</html>
