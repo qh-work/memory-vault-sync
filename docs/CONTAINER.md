@@ -11,7 +11,7 @@ docker build -t memory-vault-notes:local .
 python3 scripts/check_container.py memory-vault-notes:local
 ```
 
-The optional check uses Python 3.10+ and Docker. It writes a synthetic note to a fresh volume, reopens it with read-only MCP access after a restart, checks that disallowed tools are unavailable and tests an empty temporary home. It removes its own test volume. It does not publish an image.
+The optional check uses Python 3.10+ and Docker. It checks access to the license files, writes a synthetic note to a fresh volume, reopens it with read-only MCP access after a restart, checks that disallowed tools are unavailable and tests an empty temporary home. It removes its own test volume. It does not publish an image.
 
 ## Give a host persistent local notes
 

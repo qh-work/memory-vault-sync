@@ -8,14 +8,15 @@ RUN --mount=type=secret,id=ca_bundle,target=/etc/ssl/certs/ca-certificates.crt \
     go mod download && go mod verify
 COPY cmd/vault/ cmd/vault/
 COPY internal/ internal/
+COPY LICENSE NOTICE THIRD_PARTY_LICENSES.txt /out/licenses/
 RUN go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o /out/vault ./cmd/vault \
+    && chmod 0555 /out/licenses && chmod 0444 /out/licenses/* \
     && mkdir -p /out/home/vault \
     && chmod 0700 /out/home/vault \
     && chown 65532:65532 /out/home/vault
 
 FROM scratch
 COPY --from=build /out/ /
-COPY --chmod=0444 LICENSE NOTICE THIRD_PARTY_LICENSES.txt /licenses/
 ENV HOME=/home/vault
 USER 65532:65532
 WORKDIR /home/vault

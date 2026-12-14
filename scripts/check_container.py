@@ -1,7 +1,9 @@
 """Run against a trusted, locally built image. No shell, registry or real profiles."""
 import argparse
+import io
 import json
 import subprocess
+import tarfile
 import uuid
 from contextlib import contextmanager
 from threading import Timer
@@ -16,6 +18,17 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], timeout=30, encoding="utf-8").strip()
 
 
+def check_licenses(cid):
+    # A readable directory also needs the search bit to open its files as the image user.
+    data = subprocess.check_output(["docker", "cp", f"{cid}:/licenses", "-"], timeout=30)
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        directory = archive.getmember("licenses")
+        check(directory.isdir() and directory.mode & 0o007 == 0o005, "license directory access")
+        for name in ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt"):
+            entry = archive.getmember(f"licenses/{name}")
+            check(entry.isfile() and entry.size and entry.mode & 0o007 == 0o004, name)
+
+
 @contextmanager
 def running(image, mount, args):
     # Keep the exact ID so that a stalled server can be removed even if the CLI times out.
@@ -23,6 +36,7 @@ def running(image, mount, args):
                  "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                  *mount, image, *args)
     try:
+        check_licenses(cid)
         with subprocess.Popen(["docker", "start", "-ai", cid], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, encoding="utf-8") as process:
             guard = Timer(30, process.kill)
