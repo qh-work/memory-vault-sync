@@ -17,7 +17,7 @@ Run `./vault capabilities` to check local support without opening a profile. For
 {"recall":"Friday"}
 ```
 
-The hit has `from:"session"`. Restart and the same query has no hits. Up to 16 entries live in process memory. Each expires 30 minutes after the last write. For MCP use `mcp --session` alone. No profile, key file or socket is needed.
+The hit has `from:"session"`. Restart and the same query has no hits. Up to 16 entries live in process memory. Each expires 30 minutes after the last write. For MCP use `mcp --session` alone. No profile, key file or socket is needed. A new conversation reusing that process can still recall the notes. Start a fresh process for each isolation boundary.
 
 To see two real hosts coordinate, run `python3 -B examples/portable.py ./vault` with Python 3.10+ and Node 24. It matches two replies in reverse order without sharing the inventory. Run `python3 -B examples/agreement.py ./vault` for two reviewers, an explicit vote and a withdrawal. Both use disposable profiles and loopback. See [Agent mail across hosts](WORK.md).
 
@@ -53,7 +53,7 @@ Configure the verified executable as a stdio server with arguments `mcp --profil
 
 Check the actual schema in `tools/list`. A write-only host with `--allow remember` omits `topic`. Stop if you need a targeted update and this field is unavailable. Dropping the field could leave both decisions active.
 
-Alternatively, if your host accepts unsigned native bundles, verify and open the matching `.mcpb` from the release. Select the correct CPU yourself. This bundle uses its own `mcpb-notes` profile and exposes only those two local tools. Keep invitations and keys out of prompts.
+Alternatively, if your host accepts unsigned native bundles, verify and open the matching `.mcpb` from the release. Select the correct CPU yourself. The bundle always uses the `mcpb-notes` profile and exposes only those two local tools. Clients sharing a system home can access the same notes in turn, even if they use different models or accounts. Use separate protected homes for different users. Keep invitations and keys out of prompts.
 
 ## Optional Agent Skill
 

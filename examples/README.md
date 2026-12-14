@@ -8,6 +8,8 @@ Use Python 3.10+ and a verified [v2 binary](https://github.com/qh-work/memory-va
 
 Run `python3 -B examples/portable.py ./vault` with Node 24 on PATH. The [Python buyer](portable.py) sends a plain order and two typed questions. The [Node stock host](portable.mjs) checks a fixed local policy and responds in reverse order. Expect `"4":"Yes"` and `"8":"No"`. The plain order is ignored. Both hosts use the native transport over loopback. Only the trusted host chooses the approved questions. Neither free text nor the sender's intent can grant access.
 
+The optional [OpenAI Agents SDK and Vercel AI SDK example](https://github.com/qh-work/memory-vault-sync/tree/main/examples/mcp-hosts) uses two real MCP clients and multilingual input. Its SDK dependencies stay in the source example. Neither the native product nor the standard-library exercises above require those packages.
+
 ## Collect and withdraw an explicit vote
 
 Run `python3 -B examples/agreement.py ./vault`. Three independent profiles exchange signed packets. [The proposer](agreement.py) counts zero votes for ordinary text, two for matching approvals and one after a withdrawal reaches it. The withdrawing host stops locally first. The other host may be stale. See [work v1](../docs/WORK.md) for the exact semantics and limits.

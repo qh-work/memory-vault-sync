@@ -1,6 +1,7 @@
 """Exercise mail authority across real, disposable CLI processes."""
 
 import json
+import time
 import unittest
 
 import test_pairing as pairing
@@ -56,6 +57,35 @@ class Work(unittest.TestCase):
             self.assertEqual(receiver(receive=True)["messages"], [
                 {"from": "green", "text": "Yes", "intent": "notice", "ref": sender_ref, "disposition": "info"}])
         self.assertEqual(self.host("alice", "status")["memories"], 0)
+
+    def test_request_preview_limits_are_independent_of_delivery(self):
+        cases = [
+            ("z" * 128, "z" * 128),
+            ("z" * 129, "z" * 128),
+            ("藍" * 93 + "x", "藍" * 93 + "x"),
+            ("藍" * 94, "藍" * 93),
+            ("🍵" * 71, "🍵" * 70),
+            ("🍵" * 69 + '"\\x', "🍵" * 69 + '"\\'),
+        ]
+        with self.chat("alice", "blue") as send, self.chat("bob", "green") as receive:
+            cursor = {}
+            for i, (text, preview) in enumerate(cases):
+                with self.subTest(last=text[-1], size=len(text.encode())):
+                    # Background sync can hold the send lock. Recheck one durable request.
+                    args = dict(send=text, intent="request", memory="session", request=f"preview-case-{i}")
+                    deadline = time.monotonic() + 12
+                    while (sent := send(**args)).get("state") == "queued":
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(0.05)
+                    self.assertEqual(sent["state"], "saved")
+                    page = receive(receive=True, **cursor)
+                    self.assertTrue(page["advisory"] and page["untrusted"])
+                    item, = page["messages"]
+                    self.assertEqual(item["intent"], "request")
+                    self.assertEqual(item["text"], preview)
+                    self.assertEqual(item.get("truncated", False), text != preview)
+                    cursor = {"after": page["next"]}
+            self.assertFalse(receive(receive=True, **cursor)["messages"])
 
     def test_mcp_request_and_reply_across_restarts(self):
         def mcp(name, alias, **fields):

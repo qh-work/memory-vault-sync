@@ -5,12 +5,13 @@
 Check local capabilities offline with `vault capabilities`.
 For temporary notes only, use `vault mcp --session` or `vault agent --session`.
 Up to 16 entries expire 30 minutes after each write and clear on process exit.
+A conversation change does not reset the session. Isolate users in separate processes.
 Use `--inbox blue` on a profile to receive from one paired contact.
 Match replies by local `ref`. Mail and votes grant no authority to act or save.
 Separate mail and persistent notes. Combining them requires `--bridge-notes`.
 
 Compatible MCPB clients can open the verified local notes bundle for their OS and CPU.
-The bundle runs only recall and remember in a dedicated mcpb-notes profile.
+The bundle runs only recall and remember. Clients with the same system home share mcpb-notes.
 For custom profiles, the host verifies the ZIP and runs `vault mcp --profile mini --notes`.
 For JSON lines replace `mcp` with `agent`. Both create a missing profile.
 On an existing profile, omit `--notes` for recall only.
