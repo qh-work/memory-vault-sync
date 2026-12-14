@@ -13,7 +13,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-linux-amd64.mcpb",
-      "fileSha256": "55bacc8eb90cc6078d864dafb2b0c8e991ce857cb41a50c5a10f32486b52e405",
+      "fileSha256": "72277a9ec5fe24916212ae23ca404df468ab099b787e69f85eae5234a475ca95",
       "transport": {
         "type": "stdio"
       }
@@ -21,7 +21,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-linux-arm64.mcpb",
-      "fileSha256": "21b5a470ec6c0032ef2c007892af6237a155e577dd4cf0ec6fd0d4f1c03f8e77",
+      "fileSha256": "980b722657351d53974ee610c500f08a338364f17d5fe9e6442903b01cff1d25",
       "transport": {
         "type": "stdio"
       }
@@ -29,7 +29,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-darwin-amd64.mcpb",
-      "fileSha256": "0240de54e1bcc3b6bfab9ef0d40f1d719b8765c4e88b435285c281a0f930243b",
+      "fileSha256": "02e5d1752b2134452858f06ecdc16d20e4fac4d81e6127220db42f6bfa84fd8f",
       "transport": {
         "type": "stdio"
       }
@@ -37,7 +37,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-darwin-arm64.mcpb",
-      "fileSha256": "faf9c74bfc91e444c38266357b1cac86679620e3a3a768c05fe15017fd0e99f5",
+      "fileSha256": "4da8d3968a7c753a42fb0f84be4f9dc3bc3b6ccac160838c54d1e9dac2841c83",
       "transport": {
         "type": "stdio"
       }
@@ -45,7 +45,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-windows-amd64.mcpb",
-      "fileSha256": "50b543c14530916488d5bf83cdf4a2e8c3f31acc3c8db4c23124672bd4658e37",
+      "fileSha256": "b6fc74c8a638e103fff65c0bac7ad051b8e4d25641e99ab3f4520475ee59cae4",
       "transport": {
         "type": "stdio"
       }
@@ -53,7 +53,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-windows-arm64.mcpb",
-      "fileSha256": "07dd65e977df628c83083c46da33809ba48316886c06091279ff4a0ea044f54e",
+      "fileSha256": "85c73d07c5e247c85aaa768a401d6e8bd9958a33df5141286019cbe9089383a1",
       "transport": {
         "type": "stdio"
       }
