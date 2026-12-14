@@ -33,6 +33,16 @@ This is an experimental release. Use synthetic or low-risk data until the implem
 
 The service does not provide Sybil resistance, global consensus, anonymous routing, forward secrecy for stored messages, secure hardware isolation or guaranteed delivery during a partition. Finite work and quotas can reject legitimate traffic. Select independently operated entry points and relays. Put firewalls, connection limits and resource monitoring around a public service. A public router checks the source IP of a volunteer, with no third-party dial-back. Access to a permitted IP range is still a network capability. Treat suggested endpoints as untrusted.
 
+## Post-quantum readiness
+
+Memory Vault v1 does not provide post-quantum end-to-end confidentiality or signatures. Use synthetic or low-risk data in this alpha. Avoid sending information that must remain secret for years.
+
+- **Connections.** TLS 1.3 uses the Go runtime's default groups. Compatible peers can negotiate hybrid `X25519MLKEM768`. This group is optional. TLS protects each connection separately, including each leg of a relay path.
+- **Stored messages.** The [envelope](PROTOCOL.md#envelope-construction) uses the recipient's long-term X25519 key with HPKE, HKDF-SHA256 and AES-256-GCM. A relay can retain ciphertext. A later compromise of that recipient key can expose those packets. A hybrid TLS connection does not change the envelope.
+- **Identities.** Ed25519 authenticates peers, cards, records, messages and receipts. Both the envelope key agreement and the signature scheme need migration for post-quantum protection. The local database uses separate symmetric keys.
+
+See [NIST's migration statement](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security), [ML-KEM](https://csrc.nist.gov/pubs/fips/203/final) and [ML-DSA](https://csrc.nist.gov/pubs/fips/204/final). No independent security certification is claimed.
+
 ## Key custody and recovery
 
 The key file is a random binary secret. The database salt also contributes to the identity. Keep an authenticated archive and its original key in separate protected locations. Losing either can make recovery impossible. Default profiles put both directories under the same account for convenience. Use separate mounts and offline backups for higher assurance. Unix checks cover file ownership, permissions and hard links. The operator must control all ancestors and restrict Windows ACLs. A local attacker who controls these directories or the host is outside this threat model.
