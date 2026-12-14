@@ -1,10 +1,10 @@
 {
   "name": "Memory Vault",
-  "version": "2.0.0-alpha.4",
+  "version": "2.0.0-alpha.5",
   "protocol": "memory-vault/2",
-  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.4",
+  "release": "https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.5",
   "mcpb_notes": {
-    "registry": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.4",
+    "registry": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.5",
     "select_by": ["os", "cpu"],
     "args": ["mcp", "--profile", "mcpb-notes", "--notes"],
     "tools": ["recall", "remember"],
@@ -64,6 +64,7 @@
     "transports": ["stdio-json-lines", "mcp-stdio"],
     "default_tools": ["recall"],
     "optional_tools": ["remember", "receive", "send"],
+    "paired_jsonl_wait_ms_max": 60000,
     "presets": {
       "--session": {"tools": ["recall", "remember"], "network": false, "profile": false, "match": "substring", "max_notes": 16, "ttl_seconds": 1800},
       "--inbox": {"tools": ["receive"], "network": true, "requires_paired_alias": true},

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.0.0-alpha.5
 
 **If you parse stderr from `vault verify-answer`, update your matcher.** For
 an otherwise valid answer with only `answer.as_of` removed, stderr changes
@@ -14,6 +14,8 @@ diagnostic says nothing about the truth of the claim or validity of other fields
   It checks the downloaded package on this device, prepares client settings
   and shows how to switch to read-only access. A separate reader leaves
   existing writers enabled.
+- Check the detached Sigstore bundle for `SHA256SUMS` before trusting
+  the page and downloads. Native extensions remain unsigned.
 - Hosts that start a fresh process per call can use `recall --for-edit` with
   an exact topic and `remember --if-rev` to refuse stale edits. Use
   `--if-rev new` only for creation. Plain single-writer commands remain available.
@@ -23,6 +25,13 @@ diagnostic says nothing about the truth of the claim or validity of other fields
   state after an interruption. An in-flight write may commit without a reply.
 - Optional Python host examples check an independent source list before
   handing off a draft and verify a signed report from a private A2A task.
+- Wait for one local inbox page on a paired JSON Lines process with
+  `{"receive":true,"wait_ms":30000}`. Keep the last cursor on an empty page.
+  Use `vault capabilities mail` for the limit. No model turn starts on arrival.
+- Give an authenticated delivery a short window to finish writing its
+  receipt when a waiting reader exits. A disconnect can still lose a receipt.
+- Use decimal integers for JSON Lines `after` and `wait_ms`. Reject fractional
+  or exponential spellings such as `1.0` or `1e0` before normalization.
 
 Back up first. Stop clients using the profile before replacing the executable.
 The v2 storage format, identities and peer protocol are unchanged.

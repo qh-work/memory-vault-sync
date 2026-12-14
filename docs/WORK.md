@@ -6,7 +6,7 @@
 
 ## Try it without an account
 
-Run the native alpha.4 demo first. The optional scripts need Python 3.10+ and the cross-language example also needs Node 24. These examples create disposable profiles on loopback. No model weights, cloud account, directory or public listener are required.
+Run the native alpha.5 demo first. The optional scripts need Python 3.10+ and the cross-language example also needs Node 24. These examples create disposable profiles on loopback. No model weights, cloud account, directory or public listener are required.
 
 ```sh
 ./vault capabilities
@@ -44,6 +44,31 @@ In MCP check for an RPC error and a tool error before parsing the JSON inside `c
 The model may send 1,024 UTF-8 bytes. A preview stops at 128 Unicode code points or a 280-byte budget, whichever comes first. Count UTF-8 bytes, charging two for a double quote or backslash and six for each control character below U+0020. A 94-character string of `藍` can be saved but only 93 characters fit in the preview. Stop automatic handling on `truncated:true` or `withheld:true`. Never approve an action based on the visible prefix.
 
 Read up to two messages per page. Pass `next` back as `after` when present. End on an empty page or an absent cursor. Keep the cursor specific to the profile and view. Do not confuse a page cursor with a reply reference.
+
+## Wait for one page
+
+In a paired `vault agent` process with `--chat` or `--inbox`, the host can
+make one bounded read. Run `vault capabilities mail` first to check for
+`paired_jsonl_wait_ms_max`. The command works offline without a profile.
+You can also ask for `work`, `session`, `mcp_stdio`, `offline_named_notes`
+or `security` separately.
+
+```json
+{"receive":true,"wait_ms":30000}
+```
+
+Already committed mail returns immediately. On an empty page, the process
+waits for local delivery for up to 30 seconds. The decimal integer range
+is 1 to 60000 ms. Omit the field for an immediate check. MCP and one-shot
+commands keep their usual inputs. Other requests on this JSON Lines
+process wait their turn. A host can interrupt the process to stop waiting.
+
+If a processed page returned `"next":7`, the next read could be
+`{"receive":true,"after":7,"wait_ms":30000}`. Keep that cursor per
+profile, contact and view. Advance it only after processing or durably
+handing off the page. An empty result leaves the previous cursor unchanged.
+It says nothing about mail still in transit. Relay checks keep their usual
+schedule. Only the host can resume a finished model conversation.
 
 ## Match a reply
 
@@ -159,7 +184,7 @@ The optional `work` object travels **inside** encrypted content under `memory-va
 
 Use nonblank UTF-8 text, at most 16,384 bytes on the wire or 1,024 through model tools. Reject unknown members, duplicate keys, unsupported work versions, NUL and noncanonical encoding. Never include `records` in typed content. A wire reference is the full lowercase 64-hex packet ID. Local `ref`, retry keys and review digests do not travel in the content. Omit `work` for ordinary v2 mail. Keep its contents literal.
 
-The [encrypted vector](../testdata/work.json) uses the companion [public test fixture](../testdata/envelope.json). See [independent Node checks](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.4/tests/work-interop.test.mjs) for both directions, including the reverse public test seed. Never use fixture keys outside tests.
+The [encrypted vector](../testdata/work.json) uses the companion [public test fixture](../testdata/envelope.json). See [independent Node checks](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.5/tests/work-interop.test.mjs) for both directions, including the reverse public test seed. Never use fixture keys outside tests.
 
 ## Check explicit agreement
 

@@ -192,6 +192,9 @@ func (v *Vault) save(packet p.Packet, relay string) (p.Receipt, bool, error) {
 	if err != nil {
 		return p.Receipt{}, false, err
 	}
+	if fresh {
+		v.notifyInbox()
+	}
 	return receipt, fresh, nil
 }
 
