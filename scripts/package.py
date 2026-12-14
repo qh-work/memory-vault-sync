@@ -132,7 +132,7 @@ def check_entries(archive: zipfile.ZipFile, names: list[str], executable: str) -
             raise ValueError("unexpected archive timestamp")
 
 
-def verify(out: Path, expected_commit: str | None = None, *, release: bool = False) -> None:
+def verify(out: Path, expected_commit: str | None = None, *, release: bool = False) -> dict:
     source_tag = version() if release else None
     if release:
         files = {"manifest.json", "SHA256SUMS"}
@@ -200,6 +200,7 @@ def verify(out: Path, expected_commit: str | None = None, *, release: bool = Fal
     if not seen or (out / "SHA256SUMS").read_text().splitlines() != sums:
         raise ValueError("invalid checksum manifest")
     print(f"Verified {len(seen)} ZIP + MCPB pair(s) for {tag} at {meta['commit']}")
+    return meta
 
 
 def main() -> None:

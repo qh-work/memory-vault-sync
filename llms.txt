@@ -34,6 +34,8 @@ For a disposable peer trial run `./vault demo --answer` on loopback. The [signed
 
 ## Start
 
+- [Memory Vault Notes in the MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3)
+- [Published MCPB URLs and SHA-256 digests](https://raw.githubusercontent.com/qh-work/memory-vault-sync/main/server.json)
 - [Cross-host mail and local agreement](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/docs/WORK.md)
 - [Decrypted work v1 schema](https://raw.githubusercontent.com/qh-work/memory-vault-sync/v2.0.0-alpha.3/schemas/work-v1.schema.json)
 - [Optional Agent Skill for existing MCP hosts](https://raw.githubusercontent.com/qh-work/memory-vault-sync/main/skills/memory-vault/SKILL.md)

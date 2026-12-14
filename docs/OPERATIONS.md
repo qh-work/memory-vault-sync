@@ -50,6 +50,8 @@ python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.3-linux
 
 ### MCPB 安装
 
+[官方目录记录](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.3)提供六个包的下载地址和 `fileSha256`。可直接[按系统和 CPU 下载](QUICKSTART.md#memory-vault-notes)，再与发布页的 `SHA256SUMS` 交叉核对。目录收录不代表安全审计。
+
 支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.3-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
 
 这些包没有应用商店签名或公证。若客户端限制未签名扩展，使用 ZIP 和下方标准输入输出配置即可。相同系统用户默认复用同一 `mcpb-notes`，不要让多个客户端同时占用它。更换安装包不会轮换身份，也不会删除现有数据。不同信任范围请用 ZIP 分配独立的配置。
