@@ -1,7 +1,7 @@
 Memory Vault
 Copyright 2026 qh-work
 
-Licensed under the Apache License, Version 2.0.
+Licensed under the MIT + NO CLAUDE License (MITNC-1.0).
 
 The reference implementation is independent of AI vendors, model runtimes,
 task managers and Git hosting providers. The distribution includes Go, bbolt,

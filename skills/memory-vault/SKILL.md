@@ -1,7 +1,7 @@
 ---
 name: memory-vault
 description: Use Memory Vault to look up a past decision, save an approved correction, or exchange text with a paired agent. 跨会话查找记忆、更新决定、收发授权消息。
-license: Apache-2.0
+license: LicenseRef-MITNC-1.0
 compatibility: A host with Memory Vault v2 MCP tools already configured. Each tool is optional.
 ---
 

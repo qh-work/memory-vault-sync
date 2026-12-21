@@ -200,4 +200,4 @@ python3 -B examples/agreement.py ./vault
 
 [提交可复现的试用报告](https://github.com/qh-work/memory-vault-sync/issues/new?template=interoperability_report.yml)时请只用合成数据，注明版本、环境和失败步骤。不要附上私密邀请、密钥、真实记忆或聊天内容。
 
-Apache-2.0 · [协议](PROTOCOL.md) · [从源码构建](CONTRIBUTING.md) · [变更](CHANGELOG.md)
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) · [协议](PROTOCOL.md) · [从源码构建](CONTRIBUTING.md) · [变更](CHANGELOG.md)
