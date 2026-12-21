@@ -23,7 +23,7 @@ def manifest(tag: str, target: str) -> bytes:
         "description": "Read and write local notes in the mcpb-notes profile. No messaging or network access.",
         "author": {"name": "qh-work"},
         "repository": {"type": "git", "url": "https://github.com/qh-work/memory-vault-sync"},
-        "license": "Apache-2.0",
+        "license": "LicenseRef-MITNC-1.0",
         "compatibility": {"platforms": [platform]},
         "server": {
             "type": "binary",
