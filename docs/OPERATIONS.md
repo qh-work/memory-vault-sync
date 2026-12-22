@@ -36,7 +36,7 @@
 
 ## 下载
 
-从 [v2.0.0-alpha.5](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.5) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
+从 [v2.0.0-alpha.6](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.6) 下载 ZIP 和 `SHA256SUMS`。每个 ZIP 包含一个独立可执行文件、示例和文档。运行时无需 Go、Python、Node、GitHub 账号或模型服务。
 
 | 系统 | x86-64 | ARM64 |
 |---|---|---|
@@ -44,19 +44,19 @@
 | macOS | `darwin-amd64` | `darwin-arm64` |
 | Windows | `windows-amd64` | `windows-arm64` |
 
-例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.5-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`Start.html`、`manifest.json` 和 `SHA256SUMS` 到一个空目录。把 `SHA256SUMS.sigstore.json` 放在目录外。在对应版本源码中运行完整校验。
+例如 Linux x86-64 使用 `memory-vault-v2.0.0-alpha.6-linux-amd64.zip`。解压前计算 SHA-256，逐字符比对同名条目，十六进制字母忽略大小写。macOS 可用 `shasum -a 256 文件名`，Linux 可用 `sha256sum 文件名`，PowerShell 可用 `Get-FileHash 文件名 -Algorithm SHA256`。同渠道的校验表只能检查文件是否匹配。发布物未经 Apple 公证或 Windows 代码签名。可在可信机器上按 [源码构建说明](../CONTRIBUTING.md)从对应版本标签的源码重建并核对二进制摘要。如要对整个发布目录做离线复核，下载全部 6 个 ZIP、6 个 MCPB、`Start.html`、`manifest.json` 和 `SHA256SUMS` 到一个空目录。把 `SHA256SUMS.sigstore.json` 放在目录外。在对应版本源码中运行完整校验。
 
 **核对下载来源**　此版本附有 `SHA256SUMS` 的独立 Sigstore 签名。按[校验说明](../CONTRIBUTING.md#check-the-signed-checksum-file)核对签发工作流、签名提交、源码提交和文件。签名核对与包内文件检查分两步进行。若组织要求签名，校验失败或缺少凭据就停止。MCPB 本身仍未签名。
 
-**可选向导**　先核对 [Start.html](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/Start.html) 本身，再在本地浏览器中打开。按系统、处理器、客户端和权限生成配置，在本机核对所选包的摘要。向导不检查签名，不运行安装程序。配置中可能含本机路径，请妥善保管。
+**可选向导**　先核对 [Start.html](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/Start.html) 本身，再在本地浏览器中打开。按系统、处理器、客户端和权限生成配置，在本机核对所选包的摘要。向导不检查签名，不运行安装程序。配置中可能含本机路径，请妥善保管。
 
 ### 可选的离线升级
 
 可信宿主可用 Python 3.10+ 标准库运行[升级脚本](../scripts/upgrade.py)。首先独立核准脚本和整包摘要。`APPROVED_SHA256` 由宿主从独立可信渠道取得。下例适用于 Linux x86-64，用实际下载路径替换示例。将安装目录与资料库、密钥、原始解压目录分开。
 
 ```sh
-python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.5-linux-amd64.zip" \
-  --sha256 "$APPROVED_SHA256" --version 2.0.0-alpha.5 --dir "$HOME/vault-bin"
+python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.6-linux-amd64.zip" \
+  --sha256 "$APPROVED_SHA256" --version 2.0.0-alpha.6 --dir "$HOME/vault-bin"
 "$HOME/vault-bin/vault" capabilities
 ```
 
@@ -66,9 +66,9 @@ python3 -I scripts/upgrade.py "$HOME/Downloads/memory-vault-v2.0.0-alpha.5-linux
 
 ### MCPB 安装
 
-[官方目录记录](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.5)提供六个包的下载地址和 `fileSha256`。可直接[按系统和 CPU 下载](QUICKSTART.md#memory-vault-notes)，再与发布页的 `SHA256SUMS` 交叉核对。目录收录不代表安全审计。
+[官方目录记录](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.5)指向 alpha.5，`fileSha256` 只适用于该版本。使用 alpha.6 时请[按系统和 CPU 下载](QUICKSTART.md#memory-vault-notes)，再与该版本已签名的 `SHA256SUMS` 核对。目录收录不代表安全审计。
 
-支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.5-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
+支持 MCPB 0.3 二进制扩展的客户端可以直接打开 `memory-vault-notes-v2.0.0-alpha.6-系统-架构.mcpb`。先和 ZIP 一样校验下载摘要。MCPB 清单限制操作系统，处理器架构仍由你选择。内部 `server/vault` 或 `server/vault.exe` 与同平台 ZIP 程序逐字节相同。启动参数固定为 `mcp --profile mcpb-notes --notes`，只开放本地笔记读写。它不启用网络。
 
 这些包没有应用商店签名或公证。经允许可参考 [Claude Desktop 自定义扩展说明](https://support.claude.com/zh-CN/articles/10949351)。若不支持 MCPB 且允许启动本地程序，可使用 ZIP 和下方标准输入输出配置。相同系统主目录默认复用同一 `mcpb-notes`。更换安装包不会轮换身份，也不会删除现有数据。不同信任范围请用独立受保护的系统主目录。
 
@@ -113,6 +113,8 @@ printf '%s' '读书会' | ./vault recall --profile mini --brief
 ```
 
 `recall`、`agent` 与 `mcp` 都可使用 `--brief`。它只改变查询结果。检索未受限、恰好命中一条由本机身份创作的完整候选，且没有冲突或变更提示时，返回 `status=evidence` 和 `text`。`missing` 表示本次检索无命中。多条候选、仅命中导入记录、正文截断或检索不完整（包括受限时零命中）均返回 `review`。`missing` 和 `review` 都没有正文。让宿主先检查状态，核对主体与时效后只向模型提供必要的原文。单条候选也可能不相关。缺资料时不要让模型自行补写或发信。可用 [0.5B 合成实验](../examples/small-model/README.md)复现。
+
+例如，一条笔记说 14 号证件能进入库房，另一条写着 “Badge 14 was replaced by badge 22.”。查询库房时，`--brief` 会要求复核。宿主可用 `run` 的 `recall` 查看两条记录的 `review` 和 `record.created`。记录时间只说明何时写入，不能证明新证件拥有相同权限。此提示只覆盖同一本机作者、同类且无显式关联的短笔记中的部分英文编号替换说法。重要变更应沿用同一主题或显式关联，执行前仍需向授权来源核实。
 
 紧凑 JSON 行请求最多 4,096 字节。宿主可以给持久笔记写入或发信附加 `request`，临时模式不支持。首次提交前把原参数和唯一请求键保存在宿主的受保护存储中。请求键用 8 至 96 位英文字母、数字、下划线或连字符，重试时保持不变，例如 `{"send":"周五见","to":"blue","request":"event_2026_01"}`。省略时每次发信都会新建消息。单次 `send`、`remember` 支持 `--request`。命令行参数可能被进程列表或历史记录保存。私密标签用 JSON 行传入。同一主题的正文和 `aka` 都与当前原文完全相同才不创建新版本。省略原先的 `aka` 也会更新。重试旧请求键时，若该版本已被替代则返回 `conflict`，已遗忘则返回 `not_found`。缺少稳定请求键且满足写入条件时，将 A 更新为 B 后再提交 A 会被视为主动恢复。MCP 工具不接受请求键参数。关闭 SDK 和外层调用器的写入自动重试，结果未知时先核对当前状态。
 
@@ -390,6 +392,8 @@ b.call("trust", expected=alice, card=card_a, allow={"receive": True}, via=[relay
 
 普通续签名片时，重叠周期会复用原来的收信密钥。旧的密钥文件可能已经包含未来几周的密钥。启用全新收信密钥后，发件人还要核验并使用新名片。如果长期签名密钥也可能泄露，改用新身份，通过独立渠道重新核对。详见[密钥与恢复的边界](../SECURITY.md#who-can-still-read-a-message)。
 
+**旧名片到期后，最后一把共用密钥仍可能用于新信，最长接近七天。** 在合成测试中，发件人 1 月 7 日已改用普通续签的新名片。旧名片 1 月 9 日零时到期，持有原收信私钥副本的人仍能解开截至 1 月 13 日 23:59:59 创建的新信，1 月 14 日零时创建的信才换用副本中没有的密钥（2027 年，UTC）。交接时分别记录旧名片到期时间、最后一个共用密钥周期的结束时间和各发件端确认切换的时间。仅看信件创建时间无法证明发件人用了哪张名片。重试仍会发送原来的密文。
+
 ## 备份和恢复
 
 通过 `restore` 恢复会更改本地结构化通信的代次。旧提案、表态、待发结构化消息和对应模型预览不能重新生效。管理员仍能核对历史。普通文本、旧授权和备份之后发生的变化仍须手工核对。直接替换磁盘快照不具备此保护。
@@ -407,3 +411,30 @@ b.call("trust", expected=alice, card=card_a, allow={"receive": True}, via=[relay
 恢复后先检查本机时钟。恢复的身份不变，旧收信名片失效。重新生成名片并让联系人更新授权卡片，已配对的联系人使用原别名续约，公开节点还须重新发布。修订号取上次加一和当前 Unix 秒乘 1,024 中较大的值。如果对方保存的修订号相同或更高，先核对时钟。待当前 Unix 秒乘 1,024 超过对方保存的修订号后，在 `run --admin` 输入 `{"op":"card","args":{"renew":true}}`，再交换新名片。普通 `card` 请求可能返回缓存。切勿放宽身份校验。旧消息如果已经入箱、回执也在备份内，且有效期、权限和路径仍符合，可原样重发回执。此前没有收到的旧密文无法解密。双方先核对是否已交付，再确定是否重新发送。
 
 `forget` 和 `consume` 只改变当前逻辑数据。之前的备份、文件系统快照、数据库空闲页、其它设备和已经发出的副本仍可能保留历史内容。更多边界见 [安全说明](../SECURITY.md)。
+
+## 直连交接
+
+双方使用 alpha.6 或兼容版本。先用临时身份试跑，需 Python 3.10 或更高版本，无需模型。
+
+```sh
+python3 -IB examples/verified_handoff.py ./vault
+```
+
+真实接入时，双方应已核对身份并直连配对。本机资料库需空闲。下面以两端的本地别名 alice 和 bob 为例。发起方先从自己的业务系统读取当前状态，只提供允许给对方的单项内容。看到 `{"ready":true}` 后，另一端在约 30 秒内运行第二条命令。每次提供只回答一次。
+
+```sh
+# 资料所有者
+printf '%s\n' '{"item":"HF-17","revision":2,"state":"active","summary":"读书会 11 点","next":"拟本地草稿"}' |
+  ./vault handoff --profile alice --chat bob --offer
+
+# 受托方，在另一终端运行
+printf '%s\n' '{"item":"HF-17","min_revision":2}' |
+  ./vault handoff --profile bob --chat alice
+```
+
+- 同一签发者须为同一事项使用稳定的 `item`，限 1 至 48 个英文字母、数字、点、短横线或下划线，首字符为字母或数字。内容或状态改变就递增 `revision`，从 1 开始。即使发送超时，已登记的版本也可能保留。重试须用同版本同内容，或提供更新版本。还原备份或更换签发身份后先另行核对进度。
+- `active` 要有 `summary`，`next` 可选。`paused`、`done` 不带下一步。取消时只发 `{"item":"HF-17","revision":3,"state":"cancelled"}`。交接使用配对通信记录，内容不会自动合入本地笔记。没有后台订阅或中继回退。
+- `delivered` 仅表示传输收据已返回。受托方核对本次请求、对端、版本下限和签名时间，答复有效期至多 90 秒。签名只能证明对方说了什么。提供方须重新读取真实进展，不能拿旧快照重新签名充当最新状态。
+- [Python 参考实现](../clients/python/vault_handoff.py) 的 `draft_if_current` 在调用模型前和保存本地草稿前各发一次独立查询。两次都要重新提供状态，核对本机授权、指定来源、事项及获准的确切版本。复用回执、超时、撤权或任何变化均停止，交回人工复核。两端变更和写入之间仍有时间差。不要据此自动发送、付款或删除。
+
+核验旧接口的签名答复时，可用 `./vault verify-answer --reason-code < check.json`。输入与[原核验命令](WORK.md#verify-a-signed-answer)相同。拒绝时退出码为 1，标准输出为空，标准错误只给出 JSON，例如 `{"reason":"undated"}`。未加开关时保持原来的文本格式。

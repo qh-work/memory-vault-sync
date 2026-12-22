@@ -219,6 +219,49 @@ func TestFreshScheduleSeparatesCiphertextsWithinWindow(t *testing.T) {
 	}
 }
 
+// Keep a copy of the receive schedule as issued with the first card.
+// Every tested packet uses the renewed card, including after the old expiry.
+func TestRenewalOverlapPastCardExpiry(t *testing.T) {
+	issued := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	renew := issued.AddDate(0, 0, 28)
+	boundary := time.Date(2027, 1, 14, 0, 0, 0, 0, time.UTC)
+	sender, current := newID(t), newID(t)
+	old, err := current.Card(nil, 1, issued)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// No signing credentials or later receive windows in the copy.
+	prior := &Identity{ID: current.ID}
+	prior.keys.slots = slices.Clone(current.keys.slots)
+	next, err := current.Card(nil, 2, renew)
+	if err != nil || next.Replaces(old) != nil {
+		t.Fatal("invalid renewal", err)
+	}
+	expiry := time.Unix(old.Expires, 0).UTC()
+	msg := Content{Text: "synthetic handoff"}
+	if _, err := sender.Seal(old, msg, MaxTTL, expiry); err != ErrExpired {
+		t.Fatal("old card accepted at expiry", err)
+	}
+	for _, at := range []time.Time{renew, expiry, boundary.Add(-time.Second), boundary} {
+		packet, err := sender.Seal(next, msg, MaxTTL, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := current.Open(packet, at.Unix()); err != nil || got.Text != msg.Text {
+			t.Fatalf("%v: current recipient failed: %v", at, err)
+		}
+		got, err := prior.Open(packet, at.Unix())
+		if at.Before(boundary) {
+			if err != nil || got.Text != msg.Text {
+				t.Fatalf("%v: expected a shared window: %v", at, err)
+			}
+		} else if err != ErrAuth || got.Text != "" {
+			t.Fatalf("%v: expected an independent window: %v", at, err)
+		}
+		t.Logf("old card expires %s, created %s, prior schedule opens %t", expiry.Format(time.RFC3339), at.Format(time.RFC3339), err == nil)
+	}
+}
+
 func TestScheduleBoundAndMalformedCards(t *testing.T) {
 	id := newID(t)
 	start := time.Unix(3000*keyPeriod, 0)

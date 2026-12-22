@@ -13,10 +13,19 @@ from continuation import NOTE, resume, trial
 
 
 class Continuation(unittest.TestCase):
+    def assert_commit_cases(self, report):
+        rows = report["commit_cases"]
+        self.assertTrue(all(row["goal_revision"] == 7 and row["world_read_attempts"] == 1
+                            and row["world_status"] == "available" for row in rows))
+        self.assertCountEqual([(r["commit_goal_status"], r["commit_goal_revision"],
+                                r["goal_action_call_count"]) for r in rows],
+                              [("authorized", 7, 1), ("cancelled", 8, 0), ("authorized", 8, 0)])
+
     def test_restart_and_crossed_cases(self):
         command = [sys.executable, "-B", ROOT / "examples" / "continuation.py", BIN]
         report = json.loads(subprocess.check_output(command, timeout=45))
         self.assertEqual(report["kind"], "synthetic-local-script")
+        self.assert_commit_cases(report)
         self.assertTrue(report["local_saved"] and report["restart_recall"] and report["falsifier_present"])
         rows = report["cases"]
         worlds = (("available", 1), ("unavailable", 1), ("unknown", 1), ("unknown", None))
@@ -39,6 +48,7 @@ class Continuation(unittest.TestCase):
         command = [sys.executable, "-B", ROOT / "examples" / "continuation.py", BIN, "--peer"]
         report = json.loads(subprocess.check_output(command, timeout=45))
         self.assertEqual(report["kind"], "synthetic-loopback-script")
+        self.assert_commit_cases(report)
         self.assertEqual(report["delivery"], "saved")
         self.assertEqual(report["hits_before_import"], 0)
         self.assertTrue(report["original_signed_record_preserved"] and report["restart_recall"])

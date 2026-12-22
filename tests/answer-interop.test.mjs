@@ -70,8 +70,8 @@ test('Node verifies a CLI answer against the exact request after the signer exit
   assert.equal(as_of, fields.as_of);
   assert.equal(checkSignature(b.id, 'answer-v1', undated, signature), false);
   const expected = { from: b.id, to: a.id, reply_to: id, question, rule: fields.rule, max_age: 90 };
-  function verify(value) {
-    return spawnSync(binary, ['verify-answer'], {
+  function verify(value, ...flags) {
+    return spawnSync(binary, ['verify-answer', ...flags], {
       input: JSON.stringify({ answer: { ...value, signature }, expected }),
       encoding: 'utf8', timeout: 10000,
     });
@@ -82,9 +82,17 @@ test('Node verifies a CLI answer against the exact request after the signer exit
     assert.equal(result.status, 1);
     assert.equal(result.stderr, 'vault: ' + reason + '\n');
     assert.equal(result.stdout, '');
+    const machine = verify(value, '--reason-code');
+    assert.equal(machine.status, 1);
+    assert.equal(machine.stdout, '');
+    assert.deepEqual(JSON.parse(machine.stderr), { reason });
   }
   const control = verify(claim);
   assert.equal(control.status, 0);
+  const same = verify(claim, '--reason-code');
+  assert.equal(same.status, 0);
+  assert.equal(same.stderr, '');
+  assert.equal(same.stdout, control.stdout);
   assert.equal(JSON.parse(control.stdout).statement, fields.statement);
   assert.equal(checkSignature(a.id, 'answer-v1', claim, signature), false);
   assert.equal(checkSignature(b.id, 'saved', claim, signature), false);

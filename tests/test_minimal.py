@@ -87,6 +87,26 @@ class Minimal(unittest.TestCase):
         self.assertIn("K872", str(host))
         self.assertIn("older", str(host))
 
+    def test_brief_does_not_choose_a_replaced_item_by_word_overlap(self):
+        old = "Badge 14 opens the storage room."
+        change = "Badge 14 was replaced by badge 22."
+        question = "Which badge opens the storage room?"
+        self.call("remember", data=old)
+        self.call("remember", data="Badge 140 was replaced by badge 23.")
+        self.call("remember", data="Badge 14 was not replaced by badge 24.")
+        self.call("remember", data="Badge 14, a different pass was replaced by pass 25.")
+        self.brief(question, "evidence", old)
+        self.call("remember", data=change)
+        for query in (question, "storage room", "badge 22"):
+            self.brief(query, "review")
+        compact = self.call("recall", data=question)[0]
+        self.assertEqual(compact["hits"], [{"from": "local", "text": change, "check": True}])
+        host = self.call("run", data=lines({"op": "recall", "args": {"query": question}}))[0]
+        hits = host["result"]["hits"]
+        self.assertEqual([h["record"]["text"] for h in hits], [change, old])
+        self.assertTrue(all(h["review"] and h["record"]["created"] for h in hits))
+        self.assertTrue(hits[1]["older"])
+
     def test_mcp_brief_and_declared_properties(self):
         def tool(n, op, **fields):
             return {"jsonrpc": "2.0", "id": n, "method": "tools/call",

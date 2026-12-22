@@ -10,6 +10,10 @@ import (
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
 )
 
+func reasonCode(args []string) bool {
+	return len(args) == 2 && args[0] == "verify-answer" && args[1] == "--reason-code"
+}
+
 // This is a local input diagnostic. It is never a peer status or a grant.
 var errUndated = errors.New("undated")
 
