@@ -130,4 +130,4 @@ def demo(binary):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit("python3 -IB examples/verified_handoff.py PATH_TO_VAULT")
-    print(json.dumps(demo(sys.argv[1]), ensure_ascii=False))
+    sys.stdout.buffer.write(wire(demo(sys.argv[1])) + b"\n")
