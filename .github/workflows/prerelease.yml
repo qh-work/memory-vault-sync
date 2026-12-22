@@ -1,0 +1,158 @@
+name: Publish verified Memory Vault alpha.6
+on:
+  push:
+    branches: [stage/v2.0.0-alpha.6]
+
+permissions: {}
+concurrency: memory-vault-alpha-6
+
+env:
+  SOURCE: 35418d72d997828a93f7b190e835084cb9a8de14
+  VERSION: v2.0.0-alpha.6
+
+jobs:
+  build:
+    if: github.repository == 'qh-work/memory-vault-sync' && github.ref == 'refs/heads/stage/v2.0.0-alpha.6' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      draft: ${{ steps.draft.outputs.draft }}
+      sums: ${{ steps.draft.outputs.sums }}
+    steps:
+      - name: Require the approved main commit, two green workflows and an unused version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$SOURCE"
+          test "$(gh api "$repo/commits/$GITHUB_SHA" --jq '.parents[0].sha')" = "$SOURCE"
+          for check in ci.yml open-network.yml; do
+            gh api "$repo/actions/workflows/$check/runs?event=push&branch=main&head_sha=$SOURCE" |
+              jq -e --arg sha "$SOURCE" '.workflow_runs[0] | .head_sha == $sha and .conclusion == "success"'
+          done
+          gh api "$repo/git/matching-refs/tags/$VERSION" | jq -e 'length == 0'
+          gh api --paginate --slurp "$repo/releases?per_page=100" |
+            jq -e --arg v "$VERSION" 'all(.[][]; .tag_name != $v)'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 35418d72d997828a93f7b190e835084cb9a8de14
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Verify six archive pairs against the independent build
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          out="$RUNNER_TEMP/packages"
+          python3 -B scripts/package.py --release --expect-commit "$SOURCE" --out "$out"
+          python3 -B scripts/package.py --release --verify-only --expect-commit "$SOURCE" --out "$out"
+          cd "$out"
+          sha256sum -c SHA256SUMS
+          jq -e --arg v "$VERSION" --arg s "$SOURCE" '.version == $v and .commit == $s' manifest.json
+          jq -r '.archives[] | "\(.platform)  \(.executable_sha256)"' manifest.json | sort > "$RUNNER_TEMP/binaries"
+          diff -u - "$RUNNER_TEMP/binaries" <<'EXPECTED'
+          darwin-amd64  baafc2fc170b32cfb802e9e6f5ac491558b4e520e8a24304fd0aa1ad0c2cbafb
+          darwin-arm64  70a2c9b65afe77ffa24deddd06ed4bc72beca685316fcce652a2362718de35ea
+          linux-amd64  20e0ba96613d36a36c54f7e83b6c0653af644ecfe7b60c53bd085fccb5611da7
+          linux-arm64  e7a877cb316c4525cbef343be5868b66a81d391c67c9398e5a8ea2cf486bafb3
+          windows-amd64  6127dcd7851a3814b1c5f092be3806e7ba266d6d04e72267ff213989e18c658e
+          windows-arm64  904f5754f0d37f6ff7334aaca3bc460719990da4cfc36bca1d2ae3c9c6932022
+          EXPECTED
+      - name: Upload to a new draft and compare every asset digest
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/packages"
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          **接手续做时，先确认授权还有效。** 用 ZIP 解压目录下的 `python3 -IB examples/verified_handoff.py ./vault` 试一次三方交接。草稿生成前、保存前都要核对来源和版本。撤权、事项取消或核对失败时，示例停止保存。只用临时数据和本机回环，未验证独立设备或外部业务系统。
+
+          **Check the grant at the point of action.** Run `python3 -IB examples/continuation.py ./vault --peer` with Python 3.10+ to compare three cases. An unchanged grant records one local check. Revocation or a new grant records zero. External services must check their own authorization when committing a change.
+
+          - Both peers need compatible versions and a direct connection for `vault handoff`. It does not start a background sync.
+          - Brief recall requests review when an explicit replacement leaves a stale numbered match. Add `--reason-code` to `verify-answer` for JSON failure reasons.
+          - This alpha uses the [MIT + NO CLAUDE license](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.6/LICENSE). Use synthetic or low-risk data.
+
+          ## 下载和核验 · Downloads
+
+          先校验 [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/SHA256SUMS) 和[独立签名](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/SHA256SUMS.sigstore.json)，再核对 [Start.html](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/Start.html) 或所选包。直连交接请用 ZIP。MCPB 仅供本地持久笔记读写。
+
+          Choose one ZIP for your OS and CPU. Use MCPB only for hosts that accept unsigned native extensions. The signature covers the checksum file. There is no OS code signature or notarization.
+
+          [Verification](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.6/CONTRIBUTING.md#check-the-signed-checksum-file) · [操作手册](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.6/docs/OPERATIONS.md#直连交接) · [Quickstart](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.6/docs/QUICKSTART.md) · [Changelog](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.6/CHANGELOG.md)
+          NOTES
+          printf '\n- Source commit (SOURCE_SHA) [%s](https://github.com/%s/commit/%s)\n' "$SOURCE" "$GITHUB_REPOSITORY" "$SOURCE" >> "$RUNNER_TEMP/notes.md"
+          printf -- '- Signing workflow (STAGE_SHA) [%s](https://github.com/%s/blob/%s/.github/workflows/prerelease.yml)\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$RUNNER_TEMP/notes.md"
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/git/matching-refs/tags/$VERSION" | jq -e 'length == 0'
+          draft=$(gh api --method POST "$repo/releases" -f tag_name="$VERSION" -f target_commitish="$SOURCE" -f name="Memory Vault $VERSION · 交接与授权复核" -F draft=true -F prerelease=true -F "body=@$RUNNER_TEMP/notes.md" --jq .id)
+          [[ $draft =~ ^[0-9]+$ ]]
+          gh api "$repo/releases/$draft" | jq -e --arg v "$VERSION" --arg s "$SOURCE" '.tag_name == $v and .target_commitish == $s and .draft and .prerelease and (.assets | length == 0)'
+          gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" SHA256SUMS manifest.json Start.html memory-vault-*.zip memory-vault-*.mcpb
+          gh api "$repo/releases/$draft" --jq '.assets[] | [.digest[7:],.name] | join("  ")' | sort > "$RUNNER_TEMP/remote"
+          sha256sum * | sort | diff -u - "$RUNNER_TEMP/remote"
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
+          echo "sums=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  sign:
+    needs: build
+    if: github.repository == 'qh-work/memory-vault-sync' && github.ref == 'refs/heads/stage/v2.0.0-alpha.6' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      DRAFT: ${{ needs.build.outputs.draft }}
+      SUMS: ${{ needs.build.outputs.sums }}
+    steps:
+      - name: Pin and check the checksum file from this draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ $DRAFT =~ ^[0-9]+$ && $SUMS =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" > draft.json
+          jq -e --arg v "$VERSION" --arg s "$SOURCE" '.tag_name == $v and .target_commitish == $s and .draft and .prerelease and (.assets | length == 15)' draft.json
+          id=$(jq -er --arg h "sha256:$SUMS" '[.assets[] | select(.name == "SHA256SUMS" and .digest == $h)] | select(length == 1) | .[0].id' draft.json)
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > SHA256SUMS
+          printf '%s  SHA256SUMS\n' "$SUMS" | sha256sum -c -
+          curl -qfsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --retry 2 --max-time 180 --max-filesize 185000000 https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64 -o cosign
+          echo '318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6  cosign' | sha256sum -c -
+          chmod u+x cosign
+      - name: Sign and verify the checksum file
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s  SHA256SUMS\n' "$SUMS" | sha256sum -c -
+          ./cosign sign-blob --yes --oidc-provider github-actions --fulcio-auth-flow token --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          ./cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/prerelease.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
+            --certificate-github-workflow-ref "$GITHUB_REF" \
+            --certificate-github-workflow-trigger push \
+            --certificate-github-workflow-sha "$GITHUB_SHA" SHA256SUMS
+      - name: Publish only the verified prerelease with all sixteen assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" SHA256SUMS.sigstore.json
+          gh api "$repo/releases/$DRAFT" > verified.json
+          jq -e --arg v "$VERSION" --arg s "$SOURCE" '.tag_name == $v and .target_commitish == $s and .draft and .prerelease and (.assets | length == 16)' verified.json
+          { cat SHA256SUMS; sha256sum SHA256SUMS SHA256SUMS.sigstore.json; } | sort > expected
+          jq -r '.assets[] | [.digest[7:],.name] | join("  ")' verified.json | sort | diff -u expected -
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$SOURCE"
+          gh api "$repo/git/matching-refs/tags/$VERSION" | jq -e 'length == 0'
+          gh api --method PATCH "$repo/releases/$DRAFT" -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
+          test "$(gh api "$repo/commits/$VERSION" --jq .sha)" = "$SOURCE"
