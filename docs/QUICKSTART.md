@@ -251,6 +251,19 @@ For persistent notes in a host that accepts unsigned native MCP bundles, find `i
 
 Select **just one** file for the machine running the server. The registry digest applies only to the version in that entry. For alpha.6, verify the detached signature and compare the file digest with the matching line of [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/SHA256SUMS) before opening it. Matching hashes show the bytes agree. They do not authenticate the publisher.
 
+<details>
+<summary>Use the alpha.5 bundles pinned by the MCP Registry</summary>
+
+These files match the registry snapshot. Check the digest against both the registry entry and the [alpha.5 checksum list](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/SHA256SUMS).
+
+| System | x86-64 (Intel or AMD) | ARM64 (including Apple silicon) |
+|---|---|---|
+| Linux | [`linux-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-linux-amd64.mcpb) | [`linux-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-linux-arm64.mcpb) |
+| macOS | [`darwin-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-darwin-amd64.mcpb) | [`darwin-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-darwin-arm64.mcpb) |
+| Windows | [`windows-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-windows-amd64.mcpb) | [`windows-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-windows-arm64.mcpb) |
+
+</details>
+
 Hosts may show all six or skip MCPB entirely. If your host and organization permit unsigned custom extensions, see the [Claude Desktop setup](https://support.claude.com/en/articles/10949351). If MCPB is unavailable, use the [ZIP and stdio setup](#connect-an-mcp-host) where allowed. To read an existing bundle profile in the same system home, use the ZIP with `mcp --profile mcpb-notes`.
 
 The bundle starts `mcp --profile mcpb-notes --notes`. Check that the host offers exactly `recall` and `remember` for this server. It cannot send mail. Clients sharing a system home can open the same notes, even with different models or accounts. Use separate protected homes for different users. For temporary notes, read-only access, a different profile or peer mail, use the ZIP instead. Keep invitations and keys out of prompts.
