@@ -274,7 +274,7 @@ func (v *Vault) Recall(query string, limit int) (Search, error) {
 				return !r.Conflict && weak && r.Score*2 < first.Score
 			})
 		}
-		best, err = reviewChanges(tx, best, limit)
+		best, err = reviewChanges(tx, best, limit, &result)
 		if err != nil {
 			return err
 		}

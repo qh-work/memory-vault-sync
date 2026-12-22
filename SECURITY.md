@@ -56,7 +56,7 @@ Memory Vault v2 requires both classical and post-quantum components. Every netwo
 - **Transport.** Each link uses TLS 1.3 with [X25519MLKEM768](https://www.rfc-editor.org/rfc/rfc10024.html). The TLS certificate uses Ed25519. After the handshake each peer signs a TLS exporter, both peer IDs and a role with Ed25519 and ML-DSA-65. The server verifies the caller’s proof and sends its own before dispatch. The caller verifies the server’s proof before sending an RPC.
 - **End-to-end encryption.** Each [envelope](PROTOCOL.md#envelope-construction) uses ML-KEM-768 with X25519 (X-Wing), HKDF-SHA256 and AES-256-GCM. This holds across direct delivery and relay storage. The relay sees the outer packet, identities and traffic pattern. It has no endpoint decryption key.
 - **Identity.** The peer ID commits to both public signing keys. Both signatures must verify on invitations, cards, packets, records and receipts. Substituting either key changes the ID. Authenticate the ID through an independent channel.
-- **Standards and review.** [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) and [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) specify ML-KEM and ML-DSA. [NIST recommends accelerating migration](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security). The HPKE integration uses an [IETF draft](https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/). The identity format, two-signature policy, channel proofs and receive key schedule are project designs. They have no independent audit or FIPS validation. Release archives have no embedded signatures. For alpha.5, [verify the detached Sigstore bundle](CONTRIBUTING.md#check-the-signed-checksum-file) for `SHA256SUMS` before relying on its digests. This verifies a signing identity and file integrity. It does not establish that the code is safe.
+- **Standards and review.** [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) and [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) specify ML-KEM and ML-DSA. [NIST recommends accelerating migration](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security). The HPKE integration uses an [IETF draft](https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/). The identity format, two-signature policy, channel proofs and receive key schedule are project designs. They have no independent audit or FIPS validation. Release archives have no embedded signatures. For alpha.6, [verify the detached Sigstore bundle](CONTRIBUTING.md#check-the-signed-checksum-file) for `SHA256SUMS` before relying on its digests. This verifies a signing identity and file integrity. It does not establish that the code is safe.
 
 ### What a later compromise exposes
 
@@ -79,6 +79,16 @@ Mail is addressed to individual recipients. There is no shared room key or group
 
 A normal card renewal reuses keys for overlapping windows. An old copy of the receive schedule can include keys for future dates. A genuinely fresh schedule protects new mail **only once senders use the verified replacement card**. It does not revoke a copied signing identity. If the signing secret may be compromised, replace the identity and verify the new ID independently.
 
+**Card expiry can precede the last shared key boundary by almost seven days.** In the synthetic UTC example below the first card was issued on 2026-12-10 and renewed on 2027-01-07, both at midnight. The sender used the renewed card throughout the test. The current recipient opened every packet.
+
+| Packet creation time (UTC) | Can a sender still use the first card? | Can a copy of the initial private receive keys open this renewed-card packet? |
+|---|---|---|
+| Jan 7 to Jan 9, 2027 | Yes | Yes |
+| Jan 9 to Jan 14, 2027 | No | Yes |
+| Jan 14, 2027 at 00:00 | No | No |
+
+Intervals start at midnight and exclude the end date. Run `go test ./internal/protocol -run '^TestRenewalOverlapPastCardExpiry$' -v -count=1` to check the boundary. For a real handoff, record the old expiry, the end of the last shared [key window](PROTOCOL.md#receive-key-schedule) and each sender's verified switch separately. The creation time alone cannot establish which card a sender used. Retrying a queued packet keeps its original ciphertext.
+
 Run `go test ./internal/protocol -run '^TestFreshScheduleSeparatesCiphertextsWithinWindow$' -count=1` on the source tree containing this test. It uses one synthetic signing identity and two fresh receive schedules at the same timestamp. Each ciphertext opens with its own key and fails authentication with the other. Both keys stay available. This checks the cryptographic boundary directly. The separate inbox recovery test checks receipt replay.
 
 ## Local client isolation
@@ -99,4 +109,4 @@ Restore to an unused private path. Verify the restored ID and snapshot date, the
 
 After suspected compromise, pause network activity, create a fresh identity, verify it with contacts, revoke the old identity at peers and relays, and reconcile outstanding deliveries. Changing the unlock file in place makes the database inaccessible. There is no automatic signing-key replacement or remote erasure.
 
-This document covers v2.0.0-alpha.5. See the [operator guide](docs/OPERATIONS.md) and [protocol](PROTOCOL.md) for implementation details.
+This document covers v2.0.0-alpha.6. See the [operator guide](docs/OPERATIONS.md) and [protocol](PROTOCOL.md) for implementation details.

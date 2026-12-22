@@ -6,7 +6,7 @@
 
 ## Try it without an account
 
-Run the native alpha.5 demo first. The optional scripts need Python 3.10+ and the cross-language example also needs Node 24. These examples create disposable profiles on loopback. No model weights, cloud account, directory or public listener are required.
+Run the native alpha.6 demo first. The optional scripts need Python 3.10+ and the cross-language example also needs Node 24. These examples create disposable profiles on loopback. No model weights, cloud account, directory or public listener are required.
 
 ```sh
 ./vault capabilities
@@ -184,7 +184,7 @@ The optional `work` object travels **inside** encrypted content under `memory-va
 
 Use nonblank UTF-8 text, at most 16,384 bytes on the wire or 1,024 through model tools. Reject unknown members, duplicate keys, unsupported work versions, NUL and noncanonical encoding. Never include `records` in typed content. A wire reference is the full lowercase 64-hex packet ID. Local `ref`, retry keys and review digests do not travel in the content. Omit `work` for ordinary v2 mail. Keep its contents literal.
 
-The [encrypted vector](../testdata/work.json) uses the companion [public test fixture](../testdata/envelope.json). See [independent Node checks](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.5/tests/work-interop.test.mjs) for both directions, including the reverse public test seed. Never use fixture keys outside tests.
+The [encrypted vector](../testdata/work.json) uses the companion [public test fixture](../testdata/envelope.json). See [independent Node checks](https://github.com/qh-work/memory-vault-sync/blob/v2.0.0-alpha.6/tests/work-interop.test.mjs) for both directions, including the reverse public test seed. Never use fixture keys outside tests.
 
 ## Check explicit agreement
 

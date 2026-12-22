@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.0.0-alpha.6
+
+- Ask a paired peer for one current item with `vault handoff`. The host
+  example checks the issuer twice and requires a local grant for the exact
+  revision before saving a draft. It stops on changes, cancellation or
+  missing confirmation. Both peers must be online and directly reachable.
+- The continuation example now checks the grant revision under the same
+  lock as its local action. Cancellation and a replacement grant both
+  stop a pending request. External services must enforce their own checks.
+- Return `review` from brief recall when a replacement note for a numbered
+  item would leave an old match on its own. No index migration is required.
+- Use `verify-answer --reason-code` for a JSON rejection on stderr.
+  The default text and exit status are unchanged.
+- Document how long a previously shared receive key can still be used.
+  This release retains the MIT + NO CLAUDE terms adopted on main.
+
 ## v2.0.0-alpha.5
 
 **If you parse stderr from `vault verify-answer`, update your matcher.** For

@@ -1,8 +1,8 @@
 # Try Memory Vault locally
 
-Use the optional [local setup page](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/Start.html) to choose the right file, check your download on this device and copy client settings. Verify the page before opening it. See [how to check the signed checksum file](../CONTRIBUTING.md#check-the-signed-checksum-file).
+Use the optional [local setup page](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/Start.html) to choose the right file, check your download on this device and copy client settings. Verify the page before opening it. See [how to check the signed checksum file](../CONTRIBUTING.md#check-the-signed-checksum-file).
 
-[Download v2.0.0-alpha.5](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.5). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
+[Download v2.0.0-alpha.6](https://github.com/qh-work/memory-vault-sync/releases/tag/v2.0.0-alpha.6). Pick a ZIP for Linux, macOS (`darwin`) or Windows and your CPU (`amd64` for x86-64, `arm64` for Apple silicon or ARM64). Compare its SHA-256 with `SHA256SUMS` before extracting. Use `sha256sum` on Linux, `shasum -a 256` on macOS or `Get-FileHash` in PowerShell. Run this in the extracted folder.
 
 Local notes work even when the host forbids sockets. The executable needs no additional runtime, account or model. On Windows use `.\vault.exe`. The shell examples below use POSIX syntax.
 
@@ -241,15 +241,15 @@ The client itself can start even if a read-only plugin has no profile to open.
 
 ### Memory Vault Notes
 
-For persistent notes in a host that accepts unsigned native MCP bundles, find `io.github.qh-work/memory-vault-sync` in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.5) or choose one v2.0.0-alpha.5 bundle below. MCPB 0.3 lists the OS only. Check the CPU in the filename.
+For persistent notes in a host that accepts unsigned native MCP bundles, find `io.github.qh-work/memory-vault-sync` in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.qh-work%2Fmemory-vault-sync/versions/2.0.0-alpha.5) for alpha.5 or choose one v2.0.0-alpha.6 bundle below. MCPB 0.3 lists the OS only. Check the CPU in the filename.
 
 | System | x86-64 (Intel or AMD) | ARM64 (including Apple silicon) |
 |---|---|---|
-| Linux | [`linux-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-linux-amd64.mcpb) | [`linux-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-linux-arm64.mcpb) |
-| macOS | [`darwin-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-darwin-amd64.mcpb) | [`darwin-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-darwin-arm64.mcpb) |
-| Windows | [`windows-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-windows-amd64.mcpb) | [`windows-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/memory-vault-notes-v2.0.0-alpha.5-windows-arm64.mcpb) |
+| Linux | [`linux-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/memory-vault-notes-v2.0.0-alpha.6-linux-amd64.mcpb) | [`linux-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/memory-vault-notes-v2.0.0-alpha.6-linux-arm64.mcpb) |
+| macOS | [`darwin-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/memory-vault-notes-v2.0.0-alpha.6-darwin-amd64.mcpb) | [`darwin-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/memory-vault-notes-v2.0.0-alpha.6-darwin-arm64.mcpb) |
+| Windows | [`windows-amd64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/memory-vault-notes-v2.0.0-alpha.6-windows-amd64.mcpb) | [`windows-arm64`](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/memory-vault-notes-v2.0.0-alpha.6-windows-arm64.mcpb) |
 
-Select **just one** file for the machine running the server. Compare its SHA-256 with its `fileSha256` in the registry and the matching line of [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.5/SHA256SUMS) before opening it. Matching hashes show the bytes agree. They do not authenticate the publisher.
+Select **just one** file for the machine running the server. The registry digest applies only to the version in that entry. For alpha.6, verify the detached signature and compare the file digest with the matching line of [SHA256SUMS](https://github.com/qh-work/memory-vault-sync/releases/download/v2.0.0-alpha.6/SHA256SUMS) before opening it. Matching hashes show the bytes agree. They do not authenticate the publisher.
 
 Hosts may show all six or skip MCPB entirely. If your host and organization permit unsigned custom extensions, see the [Claude Desktop setup](https://support.claude.com/en/articles/10949351). If MCPB is unavailable, use the [ZIP and stdio setup](#connect-an-mcp-host) where allowed. To read an existing bundle profile in the same system home, use the ZIP with `mcp --profile mcpb-notes`.
 
@@ -269,8 +269,8 @@ gh skill install qh-work/memory-vault-sync memory-vault@main --agent codex
 If you use the [skills CLI](https://github.com/vercel-labs/skills/tree/v1.11.0), you can preview the pinned release in an empty project with Node.js 22.20+ and Git. The second command installs just the instructions for Codex in this project and writes a lockfile. Review the file first. These POSIX commands disable CLI telemetry and its online audit. They still contact npm and GitHub.
 
 ```sh
-DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.5 --list
-DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.5 --project --skill memory-vault --agent codex --yes
+DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.6 --list
+DISABLE_TELEMETRY=1 npx skills@1.11.0 add qh-work/memory-vault-sync@v2.0.0-alpha.6 --project --skill memory-vault --agent codex --yes
 ```
 
 Try the sample profile above with `mcp --profile sample --brief`. Ask the agent “Search for rollout. When is Atlas scheduled?” The result should need review. A note or receipt alone cannot authorize a follow-up action.
@@ -318,7 +318,11 @@ Both chat commands should now fail. Revocation cannot erase delivered copies.
 
 Behind NAT with no inbound access, first authorize a common reachable relay with quotas in both directions. Both operators select `--via RELAY_ID` and the matching address scope during pairing. There is no default relay or automatic hole punching. With Python 3.10+, run `python3 examples/relay.py ./vault` for a [local example](../examples/relay.py). Only the relay listens. It restarts while the recipient is offline. Expect `stored` before retrieval and `saved` after it.
 
+For a paired handoff, run `python3 -IB examples/verified_handoff.py ./vault` in the extracted ZIP with Python 3.10+. The example uses temporary peers on loopback. It checks the issuer before drafting and again before saving locally. If the item changes or permission ends, the host stops for review. No draft is sent.
+
 For an optional synthetic restart test, run `python3 examples/continuation.py ./vault` with Python 3.10+. Append `--peer` to send the same signed observation between two disposable peers before restarting the recipient. The script checks 12 combinations of fresh information and permission, using a harmless local action counter.
+
+The three additional `commit_cases` start with authorization at revision 7. An unchanged grant permits one local check. Cancellation or a replacement grant at revision 8 stops the old request even if the observation is still current. The example checks the grant and records the action under the same local lock. An external service must enforce the same condition when it commits its own action.
 
 For a Linux host that cannot create sockets, try `python3 -B scripts/restricted.py ./vault` in the extracted ZIP. It needs Python 3.10+ and `libseccomp.so.2`. The test process limits itself to one CPU and 16 file descriptors, denies new sockets and runs the verified binary on temporary notes before and after restore. See the [recorded results](./evidence/restricted.json). Its 16 MiB Go memory target is a soft setting. The observed process peak was higher.
 

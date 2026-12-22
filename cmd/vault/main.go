@@ -31,7 +31,8 @@ vault demo                         Run a disposable loopback exchange
 vault demo --answer                Check a signed stock limit over loopback
 vault version                      Print the release version
 vault capabilities [SECTION]       Describe the installed binary without opening a profile
-vault verify-answer                Check a signed answer against local expectations from stdin
+vault verify-answer [--reason-code]  Check a signed answer. Optional JSON errors on stderr
+vault handoff --profile NAME --chat NAME [--offer]   Check or offer one approved item over a direct pairing
 vault init    --profile NAME
 vault remember --profile NAME [--topic NAME] [--aka WORDS] [--if-rev new|REV]
 vault recall   --profile NAME [--brief | --for-edit]         Read one query from stdin
@@ -68,6 +69,10 @@ Agent reads short JSON lines such as {"recall":"topic"}. MCP uses JSON-RPC.
 Run has a larger host API. Grant full permissions or import records only in run --admin.
 Network use is opt-in. Compact agents cannot start sync or change their tools.
 
+Handoff reads JSON from stdin. Ask with {"item":"HF-17"} or add "min_revision".
+Offer one approved snapshot with --offer, e.g. {"item":"HF-17","revision":3,"state":"cancelled"}.
+Start the offer first. A signed status never grants permission to act.
+
 Network options
   --network                  Enable outbound connections on explicit sync
   --listen IP:PORT           Also accept peer calls. Port 0 picks a free port
@@ -99,7 +104,12 @@ func main() {
 		case errors.Is(err, os.ErrPermission):
 			code = "permission_denied"
 		}
-		fmt.Fprintln(os.Stderr, "vault:", code)
+		if reasonCode(os.Args[1:]) {
+			// Keep stdout empty on every refusal. Never echo the claim.
+			_ = output(os.Stderr, map[string]string{"reason": code})
+		} else {
+			fmt.Fprintln(os.Stderr, "vault:", code)
+		}
 		os.Exit(1)
 	}
 }
@@ -114,6 +124,7 @@ func output(w io.Writer, value any) error {
 }
 
 type settings struct {
+	handoff                                   *handoffInput
 	create, notes, brief, renew, forEdit      bool
 	session, bridge, inbox, localNotes        bool
 	intent, memory, reply                     string
@@ -157,6 +168,16 @@ func parse(command string, args []string) (settings, error) {
 	}
 	switch command {
 	case "init":
+	case "handoff":
+		c.handoff = &handoffInput{}
+		choice(&c.chat, "chat", "")
+		fs.BoolFunc("offer", "", func(value string) error {
+			if value != "true" || c.handoff.offer != nil {
+				return p.ErrInvalid
+			}
+			c.handoff.offer = &v.Handoff{}
+			return nil
+		})
 	case "recall":
 		fs.BoolFunc("for-edit", "", func(value string) error {
 			if c.forEdit || value != "true" {
@@ -253,7 +274,7 @@ func parse(command string, args []string) (settings, error) {
 		c.memory != "" && (c.intent == "" || c.memory != "session" && c.memory != "review") {
 		return c, p.ErrInvalid
 	}
-	if set["chat"] && !v.ValidName(c.chat) || (command == "send" || command == "receive") && !set["chat"] {
+	if set["chat"] && !v.ValidName(c.chat) || (command == "send" || command == "receive" || command == "handoff") && !set["chat"] {
 		return c, p.ErrInvalid
 	}
 	switch command {
@@ -393,7 +414,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	switch args[0] {
 	case "help", "--help", "-h", "version", "--version", "verify-answer":
-		if len(args) != 1 {
+		if len(args) != 1 && !reasonCode(args) {
 			return p.ErrInvalid
 		}
 	}
@@ -433,6 +454,11 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		local := api.Server{Access: c.access, Session: api.NewSession()}
 		defer local.Session.Clear()
 		return stdioHost(ctx, &local, in, out, command, nil)
+	}
+	if c.handoff != nil {
+		if err := c.handoff.read(ctx, in); err != nil {
+			return err
+		}
 	}
 	path := filepath.Join(c.state, "vault.db")
 	if c.localNotes {
@@ -511,6 +537,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		chat, err := offline.Chat(c.chat)
 		if err != nil {
 			return err
+		}
+		if c.handoff != nil {
+			return runHandoff(ctx, db, chat, c.chat, *c.handoff, out)
 		}
 		if c.inbox || command == "receive" {
 			c.access, err = api.NewInboxAccess(c.chat, chat.ID)

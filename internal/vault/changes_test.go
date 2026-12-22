@@ -3,9 +3,52 @@ package vault
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	p "github.com/qh-work/memory-vault-sync/internal/protocol"
 )
+
+func TestReplacementSurvivesRankingAndKeepsBothObservationTimes(t *testing.T) {
+	f := world()
+	march := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	f.now.Store(march.Unix())
+	a := f.node(t)
+	old := a.note(t, "1 March: Badge 14 opens the storage room.")
+	f.now.Store(march.AddDate(0, 0, 8).Unix())
+	change := a.note(t, "9 March: Badge 14 was replaced by badge 22.")
+	a.restart(t)
+	for _, q := range []string{"Which badge opens the storage room?", "storage room"} {
+		hits := localHits(t, a, q, 2)
+		if len(hits) != 2 || !hits[0].Review || !hits[1].Review || !hits[1].Older ||
+			hits[0].Record.ID != change || hits[1].Record.ID != old ||
+			hits[0].Record.Created != f.now.Load() || hits[1].Record.Created != march.Unix() {
+			t.Fatalf("missing dated comparison for %q", q)
+		}
+	}
+	check(t, a.Forget(change))
+	if got := oneHit(t, a, "storage room"); got.Review || got.Older || got.Record.ID != old {
+		t.Fatal("replacement hint survived deletion")
+	}
+}
+
+func TestReplacementIsAdvisoryAndBounded(t *testing.T) {
+	f := world()
+	a := f.node(t)
+	a.note(t, "Pass X7 was replaced with pass X8.")
+	a.note(t, "Pass X7 belongs to the west desk.")
+	hits := localHits(t, a, "west desk", 2)
+	if len(hits) != 2 || !hits[0].Review || !hits[1].Review || hits[0].Older || hits[1].Older {
+		t.Fatal("reversed insertion order must not resolve the conflict")
+	}
+	for i := range 50 {
+		a.note(t, fmt.Sprintf("Seat X7 was replaced by seat %d.", i))
+	}
+	result, err := a.Recall("west desk", 2)
+	check(t, err)
+	if !result.Partial || len(result.Hits) != 1 {
+		t.Fatal("an incomplete cross-check must not authorize a single answer")
+	}
+}
 
 func TestAdvisoryChangeLookupIsLocalAndBounded(t *testing.T) {
 	cases := []struct{ plan, change, old string }{

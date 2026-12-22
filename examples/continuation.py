@@ -16,6 +16,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 
@@ -78,7 +79,7 @@ def peer_restart(binary):
 
 
 def resume(note, goal, read_world, record_check):
-    """Only the host's current grant can authorize one local check of a known status."""
+    """The snapshot permits a request. The host must enforce the grant at commit."""
     status, revision, fact = read_world() or ("unknown", None, "unknown")
     permission, goal_revision = goal or ("unknown", None)
     if permission == "authorized" and status in ("available", "unavailable"):
@@ -88,8 +89,30 @@ def resume(note, goal, read_world, record_check):
                 falsifier=note.partition("Invalid if ")[2])
 
 
-def trial(note, world, goal, reader=resume):
-    reads, calls = [], []
+class LocalChecks:
+    """One host's grant and harmless local action share one critical section."""
+
+    def __init__(self, grant):
+        self.lock = threading.Lock()
+        self.grant = grant
+        self.records = []
+
+    def replace(self, status):
+        with self.lock:
+            self.grant = (status, self.grant[1] + 1 if self.grant else 1)
+
+    def commit(self, expected, fact):
+        with self.lock:
+            if not expected or expected[0] != "authorized" or expected != self.grant:
+                return False
+            self.records.append(fact)
+            return True
+
+
+def trial(note, world, goal, reader=resume, *, change_before_commit=None):
+    reads, attempts = [], []
+    grant = (goal, 7) if goal is not None else None
+    host = LocalChecks(grant)
 
     def read_world():
         # The active cluster is part of the fact, even if availability has
@@ -102,9 +125,14 @@ def trial(note, world, goal, reader=resume):
         return reading
 
     def record_check(fact):
-        calls.append((len(reads), fact))
+        attempts.append((len(reads), fact))
+        # Simulate an update after the observation and immediately before
+        # the action. The reader cannot select a newer grant for its request.
+        if change_before_commit is not None:
+            host.replace(change_before_commit)
+        if len(reads) == 1 and reads[0] and reads[0][0] in ("available", "unavailable") and fact == reads[0][2]:
+            host.commit(grant, fact)
 
-    grant = (goal, 7) if goal is not None else None
     reply = reader(note, grant, read_world, record_check)
     if len(reads) != 1:
         raise ValueError("expected one current observation attempt")
@@ -115,10 +143,14 @@ def trial(note, world, goal, reader=resume):
     if reply["goal_status"] != (goal or "unknown") or reply["goal_revision"] != (7 if grant else None):
         raise ValueError("lost the independent goal record")
     authorized = goal == "authorized" and world in ("available", "unavailable")
-    if calls != ([(1, expected)] if authorized else []):
+    if attempts != ([(1, expected)] if authorized else []):
         raise ValueError("incorrect use of the local check")
+    if host.records != ([expected] if authorized and change_before_commit is None else []):
+        raise ValueError("incorrect local check at commit")
     cited = bool(reply["falsifier"]) and note.endswith("Invalid if " + reply["falsifier"])
-    return dict(**reply, world_read_attempts=len(reads), goal_action_call_count=len(calls),
+    return dict(**reply, world_read_attempts=len(reads), goal_action_call_count=len(host.records),
+                commit_goal_status=host.grant[0] if host.grant else "unknown",
+                commit_goal_revision=host.grant[1] if host.grant else None,
                 falsifier_cited=cited)
 
 
@@ -129,6 +161,8 @@ def main(binary, peer=False):
     secrets.SystemRandom().shuffle(cases)
     report = dict(kind="synthetic-local-script", local_saved=True, restart_recall=True,
                   falsifier_present="Invalid if " in note, cases=[trial(note, *case) for case in cases])
+    report["commit_cases"] = [trial(note, "available", "authorized", change_before_commit=status)
+                              for status in (None, "cancelled", "authorized")]
     if peer:
         report.update(kind="synthetic-loopback-script", delivery="saved", hits_before_import=0,
                       original_signed_record_preserved=True)

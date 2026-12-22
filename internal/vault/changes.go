@@ -17,6 +17,9 @@ const caution = `取消|作废|终止|中止|撤回|叫停|撤销|暂停|暂缓|
 
 var (
 	reviewMarker = regexp.MustCompile(caution)
+	replacement  = regexp.MustCompile(`\breplaced (by|with)\b`)
+	datePrefix   = regexp.MustCompile(`^(?:[0-9]{1,2} [a-z]{3,9}|[0-9]{4}-[0-9]{2}-[0-9]{2})[:,]\s*`)
+	numberedItem = regexp.MustCompile(`^(?:the )?([a-z]+ ([a-z]*[0-9][a-z0-9]*))(?:\s|[.,;!?](?:\s|$)|$)`)
 	changeMarker = regexp.MustCompile(caution + `|恢复举行|照常举行|如期举行|照常进行|按原计划进行|\b(reinstated|resumed|still on|back on)\b`)
 	continuation = regexp.MustCompile(`^[,，]\s*(已|已经|现已|正式|明确|确认|is|was|now|has been)?\s*$`)
 	retracted    = regexp.MustCompile(`假消息|辟谣|不属实|\b(false|incorrect|untrue|not true)\b($|[.!,;:?]| (report|claim|statement|notice)\b)`)
@@ -34,7 +37,7 @@ var (
 // version is shown. It is an advisory cue, never proof of current state.
 func NeedsReview(text string) bool {
 	text = normalize(text)
-	return affirmative(text, reviewMarker.FindStringIndex(text))
+	return affirmative(text, reviewMarker.FindStringIndex(text)) || affirmative(text, replacement.FindStringIndex(text))
 }
 
 func firstClause(text string) string {
@@ -163,6 +166,10 @@ func newerChange(tx *s.Tx, r rank) (rank, error) {
 	if err != nil {
 		return rank{}, err
 	}
+	return changeCandidate(tx, post, seq, r.Kind)
+}
+
+func changeCandidate(tx *s.Tx, post posting, seq uint64, kind string) (rank, error) {
 	g, err := relation(tx, post.ID)
 	if err != nil {
 		return rank{}, err
@@ -174,13 +181,61 @@ func newerChange(tx *s.Tx, r rank) (rank, error) {
 	if err != nil {
 		return rank{}, err
 	}
-	if !reviewable(tx, rec, g) || rec.Kind != r.Kind {
+	if !reviewable(tx, rec, g) || rec.Kind != kind {
 		return rank{}, nil
 	}
-	return rank{ID: post.ID, Seq: seq, Review: true}, nil
+	return rank{ID: post.ID, Seq: seq, Text: normalize(rec.Text), Review: true}, nil
 }
 
-func reviewChanges(tx *s.Tx, ranked []rank, limit int) ([]rank, error) {
+// A replacement can share only an item identifier with a strong hit, even
+// when the query never mentions that identifier. Join existing term postings
+// by sequence so profiles written before this check need no reindexing.
+func itemReplacement(tx *s.Tx, r rank, result *Search) (rank, error) {
+	item := numberedItem.FindStringSubmatch(datePrefix.ReplaceAllString(r.Text, ""))
+	if item == nil || replacement.MatchString(r.Text) {
+		return rank{}, nil
+	}
+	const bound = 48
+	first, other := tx.Blind("term", "replaced"), tx.Blind("term", item[2])
+	keys := tx.Keys("postings", first, "", bound+1)
+	if len(keys) > bound {
+		first, other = other, first
+		keys = tx.Keys("postings", first, "", bound+1)
+	}
+	for i, key := range keys {
+		if i == bound {
+			result.Partial = true
+			break
+		}
+		if len(key) != 40 {
+			return rank{}, p.ErrCorrupt
+		}
+		post, ok, err := s.Get[posting](tx, "postings", other+s.Number(s.Seq(key)))
+		if err != nil {
+			return rank{}, err
+		}
+		if !ok {
+			continue
+		}
+		ch, err := changeCandidate(tx, post, ^s.Seq(key), r.Kind)
+		if err != nil {
+			return rank{}, err
+		}
+		// Match the subject before the verb, never its replacement or a
+		// longer identifier. A date in the text confers no authority.
+		m := replacement.FindStringIndex(ch.Text)
+		if !affirmative(ch.Text, m) {
+			continue
+		}
+		before := datePrefix.ReplaceAllString(ch.Text[:m[0]], "")
+		if firstClause(before) == before && subject(before) == item[1] {
+			return ch, nil
+		}
+	}
+	return rank{}, nil
+}
+
+func reviewChanges(tx *s.Tx, ranked []rank, limit int, result *Search) ([]rank, error) {
 	var out []rank
 	placed := make(map[string]int)
 	for _, r := range ranked {
@@ -192,11 +247,20 @@ func reviewChanges(tx *s.Tx, ranked []rank, limit int) ([]rank, error) {
 			if err != nil {
 				return nil, err
 			}
+			if ch.ID == "" && r.Kind != "" {
+				ch, err = itemReplacement(tx, r, result)
+				if err != nil {
+					return nil, err
+				}
+			}
 			if ch.ID != "" {
-				r.Review, r.Older = true, true
+				r.Review, r.Older = true, ch.Seq > r.Seq
 				if i, ok := placed[ch.ID]; ok {
 					out[i].Review = true
 				} else {
+					if ch.Seq < r.Seq {
+						ch, r = r, ch
+					}
 					placed[ch.ID] = len(out)
 					out = append(out, ch)
 				}
